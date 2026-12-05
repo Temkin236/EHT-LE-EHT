@@ -3,12 +3,14 @@
 import React, { useCallback, useEffect, useState } from "react";
 import {
   Alert,
+  Avatar,
   Button,
   Card,
   Checkbox,
   Form,
   Input,
   Modal,
+  Segmented,
   Select,
   Space,
   Tag,
@@ -17,12 +19,16 @@ import {
 } from "antd";
 import {
   ArrowLeftOutlined,
+  CommentOutlined,
   ExclamationCircleOutlined,
   FlagOutlined,
   HeartOutlined,
+  PlusOutlined,
   PhoneOutlined,
   SafetyCertificateOutlined,
+  SearchOutlined,
   SendOutlined,
+  UserOutlined,
 } from "@ant-design/icons";
 import Link from "next/link";
 import { ProtectedPost } from "@/src/components/ProtectedPost";
@@ -37,12 +43,27 @@ interface PostItem {
   author_handle: string;
   author_helper_role?: string | null;
   body: string;
+  kind: "discussion" | "question" | "poll";
+  poll_options: string[];
+  poll_vote_counts: number[];
+  my_poll_vote: number | null;
+  reply_count: number;
   language: string;
   status: string;
   expires_at?: string | null;
   created_at: string;
   reactions: Record<string, number>;
 }
+
+interface CircleItem {
+  id: string;
+  titles: Record<string, string>;
+  descriptions: Record<string, string>;
+  topic: string;
+  is_joined: boolean;
+}
+
+type PostKind = "discussion" | "question" | "poll";
 
 interface CrisisGuidance {
   detected_signals: string[];
@@ -53,29 +74,53 @@ interface CrisisGuidance {
   disclaimer: string;
 }
 
+interface CircleSuggestion {
+  id: string;
+  slug: string;
+  topic: string;
+  title: string;
+  description: string;
+  is_helper_hosted: boolean;
+  is_joined: boolean;
+  reason: string;
+}
+
 interface PostSubmitResult {
   action: string;
   post_status: string;
   reason: string;
   self_pii_warnings: string[];
   redacted_preview?: string | null;
+  redacted_poll_options?: string[] | null;
   post?: PostItem | null;
   private_crisis_guidance?: CrisisGuidance | null;
+  suggested_circles?: CircleSuggestion[];
 }
 
 export default function CircleDetailPage() {
   const params = useParams<{ id: string }>();
   const circleId = params?.id;
   const { lang, member } = useEhitApp();
+  const [circle, setCircle] = useState<CircleItem | null>(null);
   const [posts, setPosts] = useState<PostItem[]>([]);
   const [myHidden, setMyHidden] = useState<PostItem[]>([]);
+  const [composerOpen, setComposerOpen] = useState(false);
+  const [postKind, setPostKind] = useState<PostKind>("discussion");
+  const [pollOptions, setPollOptions] = useState(["", ""]);
+  const [replyToId, setReplyToId] = useState<string | null>(null);
+  const [searchQuery, setSearchQuery] = useState("");
+  const [feedFilter, setFeedFilter] = useState<"all" | "question" | "poll">("all");
+  const [expandedPostId, setExpandedPostId] = useState<string | null>(null);
+  const [votingPostId, setVotingPostId] = useState<string | null>(null);
   const [body, setBody] = useState("");
   const [disappearHours, setDisappearHours] = useState<number | undefined>(undefined);
   const [submitting, setSubmitting] = useState(false);
   const [piiModalWarnings, setPiiModalWarnings] = useState<string[] | null>(null);
   const [redactedPreview, setRedactedPreview] = useState<string | null>(null);
+  const [redactedPollOptions, setRedactedPollOptions] = useState<string[] | null>(null);
   const [riskAcknowledged, setRiskAcknowledged] = useState(false);
   const [privateCrisis, setPrivateCrisis] = useState<CrisisGuidance | null>(null);
+  const [suggestedCircles, setSuggestedCircles] = useState<CircleSuggestion[]>([]);
   const [blockedReason, setBlockedReason] = useState<string | null>(null);
   const [handoffOpen, setHandoffOpen] = useState(false);
   const [reportTarget, setReportTarget] = useState<string | null>(null);
@@ -85,6 +130,15 @@ export default function CircleDetailPage() {
   const loadPosts = useCallback(async () => {
     if (!circleId || !member) return;
     try {
+      const circles = await apiFetch<CircleItem[]>("/circles", { auth: true });
+      const currentCircle = circles.find((item) => item.id === circleId);
+      if (!currentCircle) throw new Error("Circle not found.");
+      setCircle(currentCircle);
+      if (!currentCircle.is_joined) {
+        setPosts([]);
+        setMyHidden([]);
+        return;
+      }
       const [feed, mine] = await Promise.all([
         apiFetch<PostItem[]>(`/circles/${circleId}/posts`, { auth: true }),
         apiFetch<PostItem[]>("/circles/my-posts", { auth: true }),
@@ -108,8 +162,23 @@ export default function CircleDetailPage() {
     };
   }, [loadPosts]);
 
+  useEffect(() => {
+    if (!circle?.is_joined || typeof window === "undefined") return;
+    let active = true;
+    const url = new URL(window.location.href);
+    if (url.searchParams.get("new") !== "1") return;
+    url.searchParams.delete("new");
+    window.history.replaceState(null, "", url.pathname + url.search + url.hash);
+    Promise.resolve().then(() => { if (active) setComposerOpen(true); });
+    return () => { active = false; };
+  }, [circle]);
+
   const submitPost = async (confirmSelfPii = false) => {
     if (!circleId || !body.trim()) return;
+    if (postKind === "poll" && (pollOptions.length < 2 || pollOptions.some((option) => !option.trim()))) {
+      msgApi.warning("Add at least two poll choices and fill in each one.");
+      return;
+    }
     setSubmitting(true);
     setBlockedReason(null);
     try {
@@ -118,6 +187,9 @@ export default function CircleDetailPage() {
         auth: true,
         body: JSON.stringify({
           body: body.trim(),
+          kind: replyToId ? "discussion" : postKind,
+          poll_options: postKind === "poll" && !replyToId ? pollOptions.map((option) => option.trim()) : [],
+          parent_post_id: replyToId,
           confirm_self_pii: confirmSelfPii,
           disappear_after_hours: disappearHours ?? null,
           has_image_attachment: false,
@@ -127,6 +199,7 @@ export default function CircleDetailPage() {
       if (res.action === "warn_self_pii") {
         setPiiModalWarnings(res.self_pii_warnings);
         setRedactedPreview(res.redacted_preview || null);
+        setRedactedPollOptions(res.redacted_poll_options || null);
         setRiskAcknowledged(false);
         return;
       }
@@ -139,11 +212,16 @@ export default function CircleDetailPage() {
 
       setPiiModalWarnings(null);
       setRedactedPreview(null);
+      setRedactedPollOptions(null);
       setBody("");
+      setPollOptions(["", ""]);
+      setReplyToId(null);
+      setComposerOpen(false);
 
       if (res.private_crisis_guidance) {
         setPrivateCrisis(res.private_crisis_guidance);
       }
+      setSuggestedCircles(res.suggested_circles || []);
       if (res.post_status === "held_review") {
         msgApi.info("Your post is held for human moderator review to protect community safety.");
       } else if (res.post_status === "auto_hidden") {
@@ -173,11 +251,48 @@ export default function CircleDetailPage() {
   };
 
   const useRedactedDraft = () => {
-    if (!redactedPreview || redactedPreview === body.trim()) return;
-    setBody(redactedPreview);
+    if (!redactedPreview && !redactedPollOptions) return;
+    if (redactedPreview) setBody(redactedPreview);
+    if (redactedPollOptions) setPollOptions(redactedPollOptions);
     setPiiModalWarnings(null);
     setRedactedPreview(null);
+    setRedactedPollOptions(null);
     setRiskAcknowledged(false);
+  };
+
+  const openComposer = (parentId: string | null = null) => {
+    setReplyToId(parentId);
+    setPostKind("discussion");
+    setBody("");
+    setPollOptions(["", ""]);
+    setComposerOpen(true);
+  };
+
+  const joinThisCircle = async () => {
+    if (!circleId) return;
+    try {
+      await apiFetch(`/circles/${circleId}/join`, { method: "POST", auth: true });
+      await loadPosts();
+      msgApi.success("You joined this circle.");
+    } catch (err) {
+      msgApi.error(err instanceof Error ? err.message : "Could not join circle.");
+    }
+  };
+
+  const vote = async (postId: string, optionIndex: number | null) => {
+    setVotingPostId(postId);
+    try {
+      await apiFetch(`/posts/${postId}/vote`, {
+        method: optionIndex === null ? "DELETE" : "POST",
+        auth: true,
+        ...(optionIndex === null ? {} : { body: JSON.stringify({ option_index: optionIndex }) }),
+      });
+      await loadPosts();
+    } catch (err) {
+      msgApi.error(err instanceof Error ? err.message : "Could not save your vote.");
+    } finally {
+      setVotingPostId(null);
+    }
   };
 
   const submitConsultation = async (vals: { category: string; shared_note?: string; opt_in_confirmed: boolean }) => {
@@ -230,6 +345,78 @@ export default function CircleDetailPage() {
     }
   };
 
+  const visiblePosts = posts
+    .filter((post) => !post.parent_post_id)
+    .filter((post) => feedFilter === "all" || post.kind === feedFilter)
+    .filter((post) => !searchQuery.trim() || post.body.toLocaleLowerCase().includes(searchQuery.trim().toLocaleLowerCase()));
+
+  const renderPost = (post: PostItem, isReply = false): React.ReactNode => {
+    const totalVotes = post.poll_vote_counts.reduce((sum, count) => sum + count, 0);
+    const replies = posts.filter((item) => item.parent_post_id === post.id);
+    return (
+      <div key={post.id} className={isReply ? "circle-reply" : "circle-feed-item"}>
+        <ProtectedPost>
+          <Card className="circle-feed-card">
+            <div className="circle-post-header">
+              <Avatar size={36} icon={<UserOutlined />} className="circle-avatar" />
+              <div className="circle-author">
+                <Typography.Text strong>{post.author_handle}</Typography.Text>
+                <Typography.Text type="secondary" style={{ fontSize: 12 }}>
+                  {new Date(post.created_at).toLocaleDateString()} · {post.kind === "poll" ? "Poll" : post.kind === "question" ? "Question" : "Post"}
+                </Typography.Text>
+              </div>
+              <Button type="text" icon={<FlagOutlined />} aria-label="Report post" onClick={() => setReportTarget(post.id)} />
+            </div>
+            {post.author_helper_role && <Tag color="green">Verified {post.author_helper_role}</Tag>}
+            <Typography.Paragraph className={post.kind === "question" || post.kind === "poll" ? "circle-post-body circle-post-body--question" : "circle-post-body"}>
+              {post.body}
+            </Typography.Paragraph>
+            {post.kind === "poll" && (
+              <div className="circle-poll">
+                {post.poll_options.map((option, index) => {
+                  const count = post.poll_vote_counts[index] || 0;
+                  const percentage = totalVotes ? Math.round((count / totalVotes) * 100) : 0;
+                  const voted = post.my_poll_vote !== null;
+                  return (
+                    <button
+                      key={index}
+                      type="button"
+                      className={`circle-poll-option${post.my_poll_vote === index ? " circle-poll-option--selected" : ""}`}
+                      style={voted ? { background: `linear-gradient(90deg, #E5D8EA ${percentage}%, #F4F1F3 ${percentage}%)` } : undefined}
+                      disabled={votingPostId === post.id}
+                      onClick={() => void vote(post.id, index)}
+                    >
+                      <span>{option}</span>
+                      <span>{voted ? `${percentage}%` : "○"}</span>
+                    </button>
+                  );
+                })}
+                <div className="circle-poll-meta">
+                  <span>{totalVotes} {totalVotes === 1 ? "vote" : "votes"}</span>
+                  {post.my_poll_vote !== null && <Button type="link" size="small" onClick={() => void vote(post.id, null)}>Remove vote</Button>}
+                </div>
+              </div>
+            )}
+            <div className="circle-post-actions">
+              <Button type="text" icon={<HeartOutlined />} onClick={() => react(post.id)}>Support {post.reactions.support || 0}</Button>
+              {!isReply && <Button type="text" icon={<CommentOutlined />} onClick={() => setExpandedPostId(expandedPostId === post.id ? null : post.id)}>
+                Replies {post.reply_count}
+              </Button>}
+              {!isReply && <Button type="link" onClick={() => openComposer(post.id)}>Reply</Button>}
+              {post.expires_at && <Tag color="gold">Disappearing</Tag>}
+            </div>
+          </Card>
+        </ProtectedPost>
+        {!isReply && expandedPostId === post.id && (
+          <div className="circle-replies">
+            {replies.length ? replies.map((reply) => renderPost(reply, true)) : <Typography.Text type="secondary">No replies yet. Start the conversation.</Typography.Text>}
+            <Button size="small" icon={<CommentOutlined />} onClick={() => openComposer(post.id)}>Write a reply</Button>
+          </div>
+        )}
+      </div>
+    );
+  };
+
   if (!member || member.role !== "member") {
     return (
       <Card>
@@ -243,12 +430,51 @@ export default function CircleDetailPage() {
     );
   }
 
+  if (circle && !circle.is_joined) {
+    return (
+      <Card>
+        {contextHolder}
+        <Space orientation="vertical" size={12}>
+          <Typography.Title level={3} style={{ margin: 0 }}>{circle.titles[lang] || circle.titles.en}</Typography.Title>
+          <Typography.Text>Join this circle to read posts, ask questions, and vote in polls.</Typography.Text>
+          <Button type="primary" onClick={joinThisCircle}>Join circle</Button>
+          <Link href="/circles"><Button>Browse other circles</Button></Link>
+        </Space>
+      </Card>
+    );
+  }
+
   return (
     <Space orientation="vertical" size={16} style={{ width: "100%" }}>
       {contextHolder}
-      <Link href="/circles">
-        <Button icon={<ArrowLeftOutlined />}>All Circles</Button>
-      </Link>
+      <div className="circle-feed-top">
+        <Link href="/circles"><Button type="text" icon={<ArrowLeftOutlined />}>Circles</Button></Link>
+        <Tag color="purple">Private circle</Tag>
+      </div>
+      <div className="circle-feed-intro">
+        <Typography.Title level={2} style={{ margin: 0 }}>{circle?.titles[lang] || circle?.titles.en || "Community conversations"}</Typography.Title>
+        <Typography.Text type="secondary">{circle?.descriptions[lang] || circle?.descriptions.en || "Share safely under your anonymous handle."}</Typography.Text>
+      </div>
+      <Input
+        size="large"
+        prefix={<SearchOutlined />}
+        placeholder="Search posts in this circle"
+        value={searchQuery}
+        onChange={(event) => setSearchQuery(event.target.value)}
+        className="circle-search"
+        aria-label="Search posts"
+      />
+      <Segmented
+        block
+        value={feedFilter}
+        onChange={(value) => setFeedFilter(value as "all" | "question" | "poll")}
+        options={[
+          { label: "All posts", value: "all" },
+          { label: "Questions", value: "question" },
+          { label: "Polls", value: "poll" },
+        ]}
+      />
+      <Button type="primary" icon={<PlusOutlined />} onClick={() => openComposer()} className="circle-new-post-top">New post</Button>
 
       {/* Private Crisis Guidance Card (FR-4.2–4.6: visible ONLY to the author) */}
       {privateCrisis && (
@@ -283,6 +509,42 @@ export default function CircleDetailPage() {
         </Card>
       )}
 
+      {suggestedCircles.length > 0 && (
+        <Card title="Suggested Matching Circles for Your Post" style={{ borderRadius: 14 }}>
+          <Space orientation="vertical" size={10} style={{ width: "100%" }}>
+            {suggestedCircles.map((sc) => (
+              <div key={sc.id} style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
+                <div>
+                  <Typography.Text strong>{sc.title}</Typography.Text>
+                  {sc.reason && (
+                    <Typography.Text type="secondary" style={{ display: "block", fontSize: 12 }}>
+                      {sc.reason}
+                    </Typography.Text>
+                  )}
+                </div>
+                <Space>
+                  {!sc.is_joined && (
+                    <Button
+                      size="small"
+                      onClick={async () => {
+                        await apiFetch(`/circles/${sc.id}/join`, { method: "POST", auth: true });
+                        setSuggestedCircles((prev) => prev.map((x) => (x.id === sc.id ? { ...x, is_joined: true } : x)));
+                        msgApi.success(`Joined ${sc.title}`);
+                      }}
+                    >
+                      Join
+                    </Button>
+                  )}
+                  <Link href={`/circles/${sc.id}`}>
+                    <Button size="small" type="primary">Open Circle</Button>
+                  </Link>
+                </Space>
+              </div>
+            ))}
+          </Space>
+        </Card>
+      )}
+
       {blockedReason && (
         <Alert
           type="warning"
@@ -297,22 +559,58 @@ export default function CircleDetailPage() {
         />
       )}
 
-      {/* Composer */}
-      <Card title="Share Anonymously">
-        <Space orientation="vertical" size={10} style={{ width: "100%" }}>
+      <Modal
+        open={composerOpen}
+        onCancel={() => setComposerOpen(false)}
+        footer={null}
+        title={replyToId ? "Write a reply" : "New anonymous post"}
+        width={620}
+      >
+        <Space orientation="vertical" size={14} style={{ width: "100%" }}>
+          {!replyToId && (
+            <Segmented
+              block
+              value={postKind}
+              onChange={(value) => setPostKind(value as PostKind)}
+              options={[
+                { label: "Story", value: "discussion" },
+                { label: "Question", value: "question" },
+                { label: "Poll", value: "poll" },
+              ]}
+            />
+          )}
           <Alert
             type="info"
             showIcon
             title="Pause before you share"
             description="Names, phone numbers, usernames, workplaces, and locations can reveal who you are. Keep original details in private evidence and share a safer version here. Another member can still photograph or screenshot a visible post."
           />
-          <Link href="/awareness">Read safety guidance before sharing</Link>
           <Input.TextArea
-            rows={4}
+            rows={postKind === "discussion" ? 5 : 3}
+            maxLength={3000}
+            showCount
             value={body}
             onChange={(e) => setBody(e.target.value)}
-            placeholder="Write in Amharic (አማርኛ / Latin), Afaan Oromo, Tigrinya, Somali, or English..."
+            placeholder={replyToId ? "Write a thoughtful reply..." : postKind === "poll" ? "Ask a clear poll question..." : postKind === "question" ? "What would you like to ask the circle?" : "Share your story or a safe update..."}
           />
+          {postKind === "poll" && !replyToId && (
+            <div className="circle-poll-editor">
+              <Typography.Text strong>Poll choices</Typography.Text>
+              {pollOptions.map((option, index) => (
+                <div key={index} className="circle-poll-editor-row">
+                  <Input
+                    maxLength={80}
+                    value={option}
+                    placeholder={`Choice ${index + 1}`}
+                    onChange={(event) => setPollOptions((current) => current.map((item, itemIndex) => itemIndex === index ? event.target.value : item))}
+                    aria-label={`Poll choice ${index + 1}`}
+                  />
+                  {pollOptions.length > 2 && <Button onClick={() => setPollOptions((current) => current.filter((_, itemIndex) => itemIndex !== index))}>Remove</Button>}
+                </div>
+              ))}
+              {pollOptions.length < 5 && <Button type="dashed" onClick={() => setPollOptions((current) => [...current, ""])}>Add choice</Button>}
+            </div>
+          )}
           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 8 }}>
             <Select
               allowClear
@@ -331,13 +629,15 @@ export default function CircleDetailPage() {
               icon={<SendOutlined />}
               size="large"
               loading={submitting}
+              disabled={!body.trim()}
               onClick={() => submitPost(false)}
             >
-              Post Anonymously
+              {replyToId ? "Send reply" : postKind === "poll" ? "Publish poll" : postKind === "question" ? "Ask question" : "Publish post"}
             </Button>
           </div>
+          <Link href="/awareness">Read safety guidance before sharing</Link>
         </Space>
-      </Card>
+      </Modal>
 
       {/* Author's Held / Auto-Hidden Posts with Appeal Option (FR-9.3) */}
       {myHidden.length > 0 && (
@@ -367,36 +667,13 @@ export default function CircleDetailPage() {
         description="Text selection, copying, and printing are limited here. Screenshots or photos of a screen cannot be reliably blocked by a website, so remove identifying details before posting."
       />
 
-      {/* Circle Feed */}
-      <Space orientation="vertical" size={12} style={{ width: "100%" }}>
-        {posts.map((post) => (
-          <ProtectedPost key={post.id}>
-          <Card style={{ borderRadius: 14 }}>
-            <Space orientation="vertical" size={8} style={{ width: "100%" }}>
-              <Space wrap>
-                <Tag color="purple">{post.author_handle}</Tag>
-                {post.author_helper_role && (
-                  <Tag color="green" icon={<SafetyCertificateOutlined />}>
-                    Verified {post.author_helper_role}
-                  </Tag>
-                )}
-                <Tag>{post.language}</Tag>
-                {post.expires_at && <Tag color="gold">Disappearing</Tag>}
-              </Space>
-              <Typography.Paragraph style={{ margin: 0, fontSize: 15 }}>{post.body}</Typography.Paragraph>
-              <Space>
-                <Button size="small" icon={<HeartOutlined />} onClick={() => react(post.id)}>
-                  Support ({post.reactions.support || 0})
-                </Button>
-                <Button size="small" icon={<FlagOutlined />} onClick={() => setReportTarget(post.id)}>
-                  Report
-                </Button>
-              </Space>
-            </Space>
-          </Card>
-          </ProtectedPost>
-        ))}
-      </Space>
+      <div className="circle-feed-list">
+        {visiblePosts.map((post) => renderPost(post))}
+        {visiblePosts.length === 0 && (
+          <Card><Typography.Text type="secondary">No posts match yet. Start a conversation or try another filter.</Typography.Text></Card>
+        )}
+      </div>
+      <Button type="primary" icon={<PlusOutlined />} onClick={() => openComposer()} className="circle-new-post-fab">New post</Button>
 
       {/* FR-3.4 Self-PII Warning Modal */}
       <Modal
@@ -407,7 +684,7 @@ export default function CircleDetailPage() {
           <Button key="edit" type="primary" onClick={() => setPiiModalWarnings(null)}>
             Edit My Draft
           </Button>,
-          <Button key="redact" onClick={useRedactedDraft} disabled={!redactedPreview || redactedPreview === body.trim()}>
+          <Button key="redact" onClick={useRedactedDraft} disabled={(!redactedPreview || redactedPreview === body.trim()) && (!redactedPollOptions || redactedPollOptions.every((option, index) => option === pollOptions[index]))}>
             Use Safer Version
           </Button>,
           <Button key="force" danger onClick={() => submitPost(true)} disabled={!riskAcknowledged} loading={submitting}>
@@ -425,6 +702,11 @@ export default function CircleDetailPage() {
           {redactedPreview && redactedPreview !== body.trim() && (
             <Card size="small" title="Safer draft preview">
               <Typography.Text>{redactedPreview}</Typography.Text>
+            </Card>
+          )}
+          {redactedPollOptions && redactedPollOptions.some((option, index) => option !== pollOptions[index]) && (
+            <Card size="small" title="Safer poll choices preview">
+              {redactedPollOptions.map((option, index) => <Typography.Paragraph key={index}>{index + 1}. {option}</Typography.Paragraph>)}
             </Card>
           )}
           <Checkbox checked={riskAcknowledged} onChange={(event) => setRiskAcknowledged(event.target.checked)}>

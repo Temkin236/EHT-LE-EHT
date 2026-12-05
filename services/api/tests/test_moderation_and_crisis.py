@@ -202,6 +202,38 @@ class ModerationAndCompanionTests(ApiTestCase):
         self.assertTrue(len(data["referrals"]) >= 1)
         self.assertIn("7711", str(data["referrals"]))
 
+        # Friendly greeting / general chat must respond warmly, never dump privacy/rules boilerplate
+        greeting = self.client.post(
+            "/companion/chat",
+            headers=headers,
+            json={"message": "hiii", "language": "en", "history": [{"role": "user", "text": "hello"}]},
+        )
+        self.assertEqual(greeting.status_code, 200, greeting.text)
+        self.assertNotIn("Your Privacy, Community Rules", greeting.json()["reply"])
+
+        # Circle matching endpoint suggests relevant topic circles & safe steps
+        match = self.client.post(
+            "/circles/match",
+            headers=headers,
+            json={"situation": "Someone on Telegram is threatening to leak my photo for money", "language": "en"},
+        )
+        self.assertEqual(match.status_code, 200, match.text)
+        matched_slugs = [c["slug"] for c in match.json()["suggested_circles"]]
+        self.assertIn("blackmail-sextortion", matched_slugs)
+
+        # Acute self-harm / crisis distress must return immediate crisis support, never community rules
+        distress = self.client.post(
+            "/companion/chat",
+            headers=headers,
+            json={"message": "I want to die", "language": "en"},
+        )
+        self.assertEqual(distress.status_code, 200, distress.text)
+        d_data = distress.json()
+        self.assertEqual(d_data["model_used"], "acute-crisis-safety-response")
+        self.assertNotIn("Your Privacy, Community Rules", d_data["reply"])
+        self.assertIn("9043", str(d_data["referrals"]))
+        self.assertIn("991", str(d_data["referrals"]))
+
         # K-anonymity (FR-8.2): cell with 9 distinct members is suppressed; cell with 10 is visible
         with self.TestingSession() as db:
             for i in range(9):

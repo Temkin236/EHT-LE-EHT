@@ -73,7 +73,11 @@ export default function CompanionPage() {
       const res = await apiFetch<CompanionApiReply>("/companion/chat", {
         method: "POST",
         auth: true,
-        body: JSON.stringify({ message: userMsg.text, language: lang }),
+        body: JSON.stringify({
+          message: userMsg.text,
+          language: lang,
+          history: messages.slice(-8).map((m) => ({ role: m.role, text: m.text })),
+        }),
       });
       const aiMsg: CompanionMessage = {
         id: `${Date.now()}-a`,
@@ -135,6 +139,13 @@ export default function CompanionPage() {
                 {m.role === "user" ? member.handle : "AI Companion"}
               </Tag>
               <Typography.Paragraph style={{ margin: 0, whiteSpace: "pre-line" }}>{m.text}</Typography.Paragraph>
+              {m.safeSteps && m.safeSteps.length > 0 && (
+                <Space orientation="vertical" size={4} style={{ width: "100%" }}>
+                  {m.safeSteps.map((step, idx) => (
+                    <Typography.Text key={idx}>• {step}</Typography.Text>
+                  ))}
+                </Space>
+              )}
               {m.citedGuidance && m.citedGuidance.length > 0 && (
                 <Space wrap>
                   {m.citedGuidance.map((g) => (

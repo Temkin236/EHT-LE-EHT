@@ -142,6 +142,8 @@ class Post(Base):
     author_handle: Mapped[str] = mapped_column(String(64), nullable=False)
     author_helper_role: Mapped[Optional[str]] = mapped_column(String(40), nullable=True)
     body: Mapped[str] = mapped_column(Text, nullable=False)
+    kind: Mapped[str] = mapped_column(String(16), default="discussion", nullable=False)
+    poll_options: Mapped[Optional[list]] = mapped_column(JSON, nullable=True)
     language: Mapped[str] = mapped_column(String(12), default="am", nullable=False)
     status: Mapped[str] = mapped_column(
         String(32), default="published", index=True, nullable=False
@@ -166,6 +168,17 @@ class PostReaction(Base):
         String(36), ForeignKey("members.id", ondelete="CASCADE"), nullable=False
     )
     reaction: Mapped[str] = mapped_column(String(24), nullable=False)  # support | hug | helpful
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_utcnow, nullable=False)
+
+
+class PollVote(Base):
+    __tablename__ = "poll_votes"
+    __table_args__ = (Index("ix_poll_vote_unique", "post_id", "member_id", unique=True),)
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=_new_id)
+    post_id: Mapped[str] = mapped_column(String(36), ForeignKey("posts.id", ondelete="CASCADE"), nullable=False)
+    member_id: Mapped[str] = mapped_column(String(36), ForeignKey("members.id", ondelete="CASCADE"), nullable=False)
+    option_index: Mapped[int] = mapped_column(Integer, nullable=False)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_utcnow, nullable=False)
 
 

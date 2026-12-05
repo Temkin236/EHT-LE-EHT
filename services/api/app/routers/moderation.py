@@ -39,7 +39,7 @@ def get_review_queue(
             ModerationQueueItem(
                 record_id=rec.id,
                 post_id=post.id,
-                content=post.body,
+                content=post.body + ("\nPoll choices: " + " | ".join(post.poll_options) if post.poll_options else ""),
                 language=rec.language,
                 severity=rec.severity,
                 confidence=rec.confidence,
