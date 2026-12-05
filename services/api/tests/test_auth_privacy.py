@@ -150,3 +150,31 @@ class AuthPrivacyTests(ApiTestCase):
         with self.TestingSession() as db:
             self.assertIsNone(db.get(Post, post_id))
         self.assertEqual(self.client.get("/auth/me", headers=headers).status_code, 401)
+
+    def test_admin_listing_and_vouch_issuance_requires_admin_and_hides_secrets(self) -> None:
+        member_sess = self.register_fayda_member("FAYDA-NOT-ADMIN")
+        member_headers = {"Authorization": f"Bearer {member_sess['access_token']}"}
+        self.assertEqual(self.client.get("/admin/helpers", headers=member_headers).status_code, 403)
+        self.assertEqual(self.client.get("/admin/vouch-tokens", headers=member_headers).status_code, 403)
+
+        admin_tok = self.staff_token("Admin-Core", "demo-admin-pin")
+        admin_headers = {"Authorization": f"Bearer {admin_tok}"}
+
+        issued = self.client.post(
+            "/admin/vouch-tokens",
+            headers=admin_headers,
+            json={"organization_name": "EWLA Partner Network"},
+        )
+        self.assertEqual(issued.status_code, 201, issued.text)
+        code = issued.json()["code"]
+
+        helpers_res = self.client.get("/admin/helpers", headers=admin_headers)
+        self.assertEqual(helpers_res.status_code, 200)
+        self.assertTrue(any(h["handle"] == "Helper-EWLA" for h in helpers_res.json()))
+        self.assertNotIn("secret_hash", str(helpers_res.json()))
+
+        tokens_res = self.client.get("/admin/vouch-tokens", headers=admin_headers)
+        self.assertEqual(tokens_res.status_code, 200)
+        self.assertTrue(len(tokens_res.json()) >= 1)
+        self.assertNotIn("token_hash", str(tokens_res.json()))
+        self.assertNotIn(code, str(tokens_res.json()))

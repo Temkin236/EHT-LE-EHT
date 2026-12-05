@@ -95,3 +95,31 @@ class IncidentReportTests(ApiTestCase):
         self.assertEqual(forbidden.status_code, 403)
         with self.TestingSession() as db:
             self.assertTrue(db.scalars(select(AuditLog).where(AuditLog.action == "helper_respond_consultation")).all())
+
+    def test_report_pdf_rejects_non_abusive_only_entries(self) -> None:
+        session = self.register_fayda_member("FAYDA-REPORT-NONABUSIVE")
+        headers = {"Authorization": f"Bearer {session['access_token']}"}
+        payload = {
+            "summary": "Casual hello",
+            "case_category": "rights_and_privacy",
+            "transcript_mode": "redacted",
+            "entries": [
+                {
+                    "platform": "Telegram",
+                    "occurred_at": "2026-12-04T10:00:00+03:00",
+                    "captured_at": "2026-12-05T12:00:00+03:00",
+                    "note": "",
+                    "file_name": "",
+                    "file_sha256": "b" * 64,
+                    "hash_source": "submitted_text",
+                    "transcript": "hello",
+                    "categories": ["non_abusive"],
+                    "crisis_signals": [],
+                    "severity": "none",
+                    "document_worthy": False,
+                }
+            ],
+        }
+        rejected = self.client.post("/evidence/report.pdf", headers=headers, json=payload)
+        self.assertEqual(rejected.status_code, 400, rejected.text)
+        self.assertIn("non-abusive", rejected.json()["detail"].lower())

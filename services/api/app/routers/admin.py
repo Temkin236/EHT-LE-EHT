@@ -23,6 +23,47 @@ from app.schemas.ops import HelperOnboardRequest, VouchTokenCreateRequest
 router = APIRouter(prefix="/admin", tags=["admin"])
 
 
+@router.get("/helpers")
+def list_helpers(
+    _admin: Member = Depends(require_roles("admin")),
+    db: Session = Depends(get_db),
+) -> list[dict]:
+    """List verified helpers and partner affiliations without exposing secrets."""
+    rows = db.scalars(select(Member).where(Member.role == "helper").order_by(Member.created_at.desc())).all()
+    org_names = {org.id: org.name for org in db.scalars(select(PartnerOrganization)).all()}
+    return [
+        {
+            "id": h.id,
+            "handle": h.handle,
+            "helper_role": h.helper_role,
+            "organization": org_names.get(h.helper_org_id or "", "Unassigned"),
+            "is_suspended": h.is_suspended,
+            "is_active": h.is_active,
+            "created_at": h.created_at.isoformat(),
+        }
+        for h in rows
+    ]
+
+
+@router.get("/vouch-tokens")
+def list_vouch_tokens(
+    _admin: Member = Depends(require_roles("admin")),
+    db: Session = Depends(get_db),
+) -> list[dict]:
+    """List vouch token issuance and redemption status without exposing token hashes."""
+    rows = db.scalars(select(VouchToken).order_by(VouchToken.created_at.desc()).limit(50)).all()
+    org_names = {org.id: org.name for org in db.scalars(select(PartnerOrganization)).all()}
+    return [
+        {
+            "id": vt.id,
+            "organization": org_names.get(vt.partner_org_id, "Partner Organization"),
+            "is_redeemed": vt.is_redeemed,
+            "created_at": vt.created_at.isoformat(),
+        }
+        for vt in rows
+    ]
+
+
 @router.post("/helpers", status_code=status.HTTP_201_CREATED)
 def onboard_helper(
     payload: HelperOnboardRequest,

@@ -18,6 +18,7 @@ class ReportEntry(BaseModel):
     categories: list[str] = Field(default_factory=list, max_length=12)
     crisis_signals: list[str] = Field(default_factory=list, max_length=8)
     severity: Literal["none", "low", "medium", "high"] = "none"
+    document_worthy: bool | None = None
 
 
 class IncidentReportRequest(BaseModel):

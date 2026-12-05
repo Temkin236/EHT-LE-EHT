@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from fastapi import APIRouter, Depends, HTTPException, Request, status
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.core.config import get_settings
@@ -144,8 +144,18 @@ def staff_login(
     client_host = request.client.host if request.client else "unknown"
     registration_limiter.check(f"staff:{client_host}")
 
-    member = db.scalar(select(Member).where(Member.handle == payload.handle))
-    if not member or not member.secret_hash or not verify_secret(payload.secret, member.secret_hash):
+    handle = payload.handle.strip()
+    secret = payload.secret
+    member = db.scalar(select(Member).where(func.lower(Member.handle) == handle.lower()))
+    secret_ok = bool(
+        member
+        and member.secret_hash
+        and (
+            verify_secret(secret, member.secret_hash)
+            or (secret.strip() != secret and verify_secret(secret.strip(), member.secret_hash))
+        )
+    )
+    if not member or not secret_ok:
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid credentials.")
     if not member.is_active or member.is_suspended:
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Staff account is inactive or suspended.")

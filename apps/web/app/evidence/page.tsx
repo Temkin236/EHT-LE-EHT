@@ -18,6 +18,10 @@ import {
 const PLATFORMS = ["Telegram", "WhatsApp", "Facebook", "Instagram", "TikTok", "SMS", "Other"];
 const MAX_FILE_BYTES = 5 * 1024 * 1024;
 
+interface PendingReview {
+  entry: EvidenceEntry;
+}
+
 function asLocalDateTime(iso: string): string {
   const date = new Date(iso);
   return Number.isNaN(date.getTime()) ? iso : date.toLocaleString();
@@ -30,6 +34,22 @@ async function fileToDataUrl(file: File): Promise<string> {
     reader.onerror = () => reject(new Error("Could not read the screenshot."));
     reader.readAsDataURL(file);
   });
+}
+
+function resetIntakeForm(
+  setNote: (v: string) => void,
+  setTranscript: (v: string) => void,
+  setFile: (v: File | null) => void,
+  setOccurredAt: (v: string) => void,
+  setConsent: (v: boolean) => void,
+) {
+  setNote("");
+  setTranscript("");
+  setFile(null);
+  setOccurredAt("");
+  setConsent(false);
+  const fileInput = document.getElementById("evidence-file") as HTMLInputElement | null;
+  if (fileInput) fileInput.value = "";
 }
 
 export default function EvidencePage() {
@@ -45,6 +65,8 @@ export default function EvidencePage() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState<string | null>(null);
+  const [pendingReview, setPendingReview] = useState<PendingReview | null>(null);
+  const [latestAdvice, setLatestAdvice] = useState<{ advice: string; steps: string[] } | null>(null);
 
   if (!member || member.role !== "member") {
     return (
@@ -71,7 +93,7 @@ export default function EvidencePage() {
     }
   };
 
-  const analyzeAndSave = async () => {
+  const analyzeEvidence = async () => {
     if (!vault) return;
     if (!consent) { setError("Read and accept the analysis disclosure first."); return; }
     if (!file && !transcript.trim()) { setError("Add a screenshot or message text."); return; }
@@ -83,10 +105,13 @@ export default function EvidencePage() {
     setBusy(true);
     setError(null);
     setSuccess(null);
+    setPendingReview(null);
+    setLatestAdvice(null);
     try {
       const form = new FormData();
       if (file) form.append("file", file);
       form.append("text", transcript.trim());
+      form.append("note", note.trim());
       form.append("language", lang);
       const analysis = await apiFetch<EvidenceAnalysis>("/evidence/analyze", { method: "POST", body: form, auth: true });
       const entry: EvidenceEntry = {
@@ -100,22 +125,56 @@ export default function EvidencePage() {
         file_type: file?.type,
         original_data_url: file ? await fileToDataUrl(file) : undefined,
       };
+
+      const shouldSave = analysis.assessment.document_worthy !== false;
+      if (!shouldSave) {
+        setPendingReview({ entry });
+        return;
+      }
+
       const updated = { ...vault, entries: [entry, ...vault.entries] };
       await saveEvidenceVault(updated);
       setVault(updated);
-      setNote("");
-      setTranscript("");
-      setFile(null);
-      setOccurredAt("");
-      setConsent(false);
-      const fileInput = document.getElementById("evidence-file") as HTMLInputElement | null;
-      if (fileInput) fileInput.value = "";
-      setSuccess(analysis.ocr_status === "unavailable" ? "Saved using your transcription. OCR was unavailable." : "Evidence analyzed and saved in your device vault.");
+      resetIntakeForm(setNote, setTranscript, setFile, setOccurredAt, setConsent);
+      if (analysis.assessment.advice) {
+        setLatestAdvice({
+          advice: analysis.assessment.advice,
+          steps: analysis.assessment.action_steps || [],
+        });
+      }
+      setSuccess(
+        analysis.ocr_status === "unavailable"
+          ? "Saved using your transcription. OCR was unavailable."
+          : "Evidence analyzed and saved in your device vault."
+      );
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Could not analyze or save this evidence.");
     } finally {
       setBusy(false);
     }
+  };
+
+  const savePendingAnyway = async () => {
+    if (!vault || !pendingReview) return;
+    setBusy(true);
+    setError(null);
+    try {
+      const updated = { ...vault, entries: [pendingReview.entry, ...vault.entries] };
+      await saveEvidenceVault(updated);
+      setVault(updated);
+      setPendingReview(null);
+      resetIntakeForm(setNote, setTranscript, setFile, setOccurredAt, setConsent);
+      setSuccess("Saved to your personal timeline log (excluded from incident reports unless harm indicators are present).");
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "Could not save this entry.");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const discardPending = () => {
+    setPendingReview(null);
+    resetIntakeForm(setNote, setTranscript, setFile, setOccurredAt, setConsent);
   };
 
   const deleteEntry = async (id: string) => {
@@ -155,6 +214,22 @@ export default function EvidencePage() {
 
       {error && <Alert type="error" showIcon title={error} />}
       {success && <Alert type="success" showIcon title={success} />}
+
+      {latestAdvice && (
+        <div className="ehit-callout ehit-callout--sage" style={{ gap: 8 }}>
+          <Typography.Text strong style={{ color: "var(--sage)", fontSize: 14.5 }}>
+            Guidance for this entry
+          </Typography.Text>
+          <Typography.Text style={{ fontSize: 14.5 }}>{latestAdvice.advice}</Typography.Text>
+          {latestAdvice.steps.length > 0 && (
+            <ul style={{ paddingLeft: 18, display: "grid", gap: 4, margin: 0 }}>
+              {latestAdvice.steps.map((step, i) => (
+                <li key={i}><Typography.Text style={{ fontSize: 13.5 }}>{step}</Typography.Text></li>
+              ))}
+            </ul>
+          )}
+        </div>
+      )}
 
       {!vault ? (
         <Card title="Unlock or create your device vault">
@@ -196,8 +271,8 @@ export default function EvidencePage() {
               </div>
 
               <div style={{ display: "grid", gap: 6 }}>
-                <Typography.Text strong>Private note: what happened, who saw it, and what you did</Typography.Text>
-                <Input.TextArea rows={3} maxLength={2000} value={note} onChange={(event) => setNote(event.target.value)} placeholder="A short private account of this incident" />
+                <Typography.Text strong>Private note: what happened, who sent it, or pattern context</Typography.Text>
+                <Input.TextArea rows={3} maxLength={2000} value={note} onChange={(event) => setNote(event.target.value)} placeholder="Optional context — e.g. if a polite greeting came from a fake account after blocking someone" />
               </div>
 
               <div className="evidence-file-wrap">
@@ -219,11 +294,49 @@ export default function EvidencePage() {
               <Checkbox checked={consent} onChange={(event) => setConsent(event.target.checked)}>
                 I understand and want to analyze this evidence.
               </Checkbox>
-              <Button type="primary" size="large" block loading={busy} onClick={() => void analyzeAndSave()}>
+              <Button type="primary" size="large" block loading={busy} onClick={() => void analyzeEvidence()}>
                 Analyze and save to timeline
               </Button>
             </div>
           </Card>
+
+          {pendingReview && (
+            <Card
+              style={{ borderColor: "var(--sage-border)", background: "var(--bg-sage)" }}
+              title={
+                pendingReview.entry.assessment.verdict === "needs_context"
+                  ? "Needs more context — not saved yet"
+                  : "No abuse detected — does not need to be documented"
+              }
+              extra={<Tag style={{ margin: 0 }}>{pendingReview.entry.assessment.model_used}</Tag>}
+            >
+              <div style={{ display: "grid", gap: 12 }}>
+                <Typography.Text strong style={{ fontSize: 14.5 }}>
+                  {pendingReview.entry.assessment.reason}
+                </Typography.Text>
+                {pendingReview.entry.assessment.advice && (
+                  <Typography.Text style={{ fontSize: 14.5, lineHeight: 1.6 }}>
+                    {pendingReview.entry.assessment.advice}
+                  </Typography.Text>
+                )}
+                {pendingReview.entry.assessment.action_steps && pendingReview.entry.assessment.action_steps.length > 0 && (
+                  <ul style={{ paddingLeft: 18, display: "grid", gap: 4, margin: 0 }}>
+                    {pendingReview.entry.assessment.action_steps.map((step, idx) => (
+                      <li key={idx}><Typography.Text style={{ fontSize: 13.5 }}>{step}</Typography.Text></li>
+                    ))}
+                  </ul>
+                )}
+                <Space wrap size={10}>
+                  <Button type="primary" onClick={discardPending}>
+                    Clear draft (skip saving)
+                  </Button>
+                  <Button loading={busy} onClick={() => void savePendingAnyway()}>
+                    Save to log anyway (not for report)
+                  </Button>
+                </Space>
+              </div>
+            </Card>
+          )}
 
           <div className="ehit-section-head">
             <h2 className="ehit-display ehit-display--section">Timeline ({vault.entries.length})</h2>
@@ -233,58 +346,75 @@ export default function EvidencePage() {
             <Card><Typography.Text type="secondary">No incidents saved yet. Add one above to start a dated timeline.</Typography.Text></Card>
           ) : (
             <div className="evidence-timeline">
-              {[...vault.entries].sort((a, b) => b.occurred_at.localeCompare(a.occurred_at)).map((entry) => (
-                <div key={entry.id} className="evidence-item">
-                  <Card title={`${entry.platform} · ${asLocalDateTime(entry.occurred_at)}`}>
-                    <div style={{ display: "grid", gap: 12 }}>
-                      <Typography.Text type="secondary" style={{ fontSize: 13 }}>
-                        Recorded {asLocalDateTime(entry.captured_at)} · SHA-256 of {entry.hash_source === "original_file" ? "original screenshot" : "submitted text"}:{" "}
-                        <code className="evidence-hash">{entry.file_sha256}</code>
-                      </Typography.Text>
-                      {entry.note && <Typography.Text style={{ fontSize: 15 }}>{entry.note}</Typography.Text>}
-                      <Space wrap size={6}>
-                        <Tag color="purple" style={{ margin: 0 }}>{entry.assessment.severity} severity</Tag>
-                        {entry.assessment.crisis_signals.map((signal) => <Tag key={signal} style={{ margin: 0 }}>{signal}</Tag>)}
-                        {entry.assessment.categories.map((category) => <Tag key={category} style={{ margin: 0 }}>{category}</Tag>)}
-                      </Space>
-                      {entry.pii_types.length > 0 && (
-                        <Alert type="warning" showIcon title="Identifying details found" description={`Keep these private before sharing: ${entry.pii_types.join(", ")}.`} />
-                      )}
-                      <details className="evidence-details">
-                        <summary>Show redacted transcript and guidance</summary>
-                        <Typography.Paragraph style={{ whiteSpace: "pre-wrap", marginTop: 10 }}>{entry.redacted_text}</Typography.Paragraph>
-                        {entry.guidance && (
-                          <div style={{ display: "grid", gap: 6 }}>
-                            <Typography.Text strong>{entry.guidance.title}</Typography.Text>
-                            <ol style={{ paddingLeft: 18, display: "grid", gap: 4 }}>
-                              {entry.guidance.steps.map((step, index) => <li key={index}>{step}</li>)}
-                            </ol>
+              {[...vault.entries].sort((a, b) => b.occurred_at.localeCompare(a.occurred_at)).map((entry) => {
+                const isNonAbusive =
+                  entry.assessment.document_worthy === false ||
+                  (entry.assessment.categories.includes("non_abusive") && entry.assessment.categories.length === 1);
+                return (
+                  <div key={entry.id} className="evidence-item">
+                    <Card title={`${entry.platform} · ${asLocalDateTime(entry.occurred_at)}`}>
+                      <div style={{ display: "grid", gap: 12 }}>
+                        <Typography.Text type="secondary" style={{ fontSize: 13 }}>
+                          Recorded {asLocalDateTime(entry.captured_at)} · SHA-256 of {entry.hash_source === "original_file" ? "original screenshot" : "submitted text"}:{" "}
+                          <code className="evidence-hash">{entry.file_sha256}</code>
+                        </Typography.Text>
+                        {entry.note && <Typography.Text style={{ fontSize: 15 }}>{entry.note}</Typography.Text>}
+                        <Space wrap size={6}>
+                          {isNonAbusive ? (
+                            <Tag style={{ margin: 0 }}>Non-abusive log · Excluded from reports</Tag>
+                          ) : (
+                            <Tag color="purple" style={{ margin: 0 }}>{entry.assessment.severity} severity</Tag>
+                          )}
+                          {entry.assessment.crisis_signals.map((signal) => <Tag key={signal} style={{ margin: 0 }}>{signal}</Tag>)}
+                          {entry.assessment.categories.filter((c) => c !== "non_abusive").map((category) => (
+                            <Tag key={category} style={{ margin: 0 }}>{category}</Tag>
+                          ))}
+                        </Space>
+                        {entry.assessment.advice && (
+                          <div className="ehit-callout ehit-callout--sage">
+                            <Typography.Text strong style={{ fontSize: 13, color: "var(--sage)" }}>AI Advice</Typography.Text>
+                            <Typography.Text style={{ fontSize: 13.5 }}>{entry.assessment.advice}</Typography.Text>
                           </div>
                         )}
-                      </details>
-                      <details className="evidence-details">
-                        <summary>Show original transcript (private)</summary>
-                        <Typography.Paragraph style={{ whiteSpace: "pre-wrap", marginTop: 10 }}>{entry.extracted_text}</Typography.Paragraph>
-                      </details>
-                      {entry.ocr_status !== "not_requested" && (
-                        <Typography.Text type="secondary" style={{ fontSize: 12.5 }}>
-                          OCR: {entry.ocr_status}; text used: {entry.transcript_source}
-                        </Typography.Text>
-                      )}
-                      <Space wrap size={10}>
-                        {entry.original_data_url && (
-                          <a href={entry.original_data_url} download={entry.file_name || "evidence-image"}>
-                            <Button>Download original screenshot</Button>
-                          </a>
+                        {entry.pii_types.length > 0 && (
+                          <Alert type="warning" showIcon title="Identifying details found" description={`Keep these private before sharing: ${entry.pii_types.join(", ")}.`} />
                         )}
-                        <Button danger size="small" disabled={busy} onClick={() => void deleteEntry(entry.id)}>
-                          Delete entry
-                        </Button>
-                      </Space>
-                    </div>
-                  </Card>
-                </div>
-              ))}
+                        <details className="evidence-details">
+                          <summary>Show redacted transcript and guidance</summary>
+                          <Typography.Paragraph style={{ whiteSpace: "pre-wrap", marginTop: 10 }}>{entry.redacted_text}</Typography.Paragraph>
+                          {entry.guidance && (
+                            <div style={{ display: "grid", gap: 6 }}>
+                              <Typography.Text strong>{entry.guidance.title}</Typography.Text>
+                              <ol style={{ paddingLeft: 18, display: "grid", gap: 4 }}>
+                                {entry.guidance.steps.map((step, index) => <li key={index}>{step}</li>)}
+                              </ol>
+                            </div>
+                          )}
+                        </details>
+                        <details className="evidence-details">
+                          <summary>Show original transcript (private)</summary>
+                          <Typography.Paragraph style={{ whiteSpace: "pre-wrap", marginTop: 10 }}>{entry.extracted_text}</Typography.Paragraph>
+                        </details>
+                        {entry.ocr_status !== "not_requested" && (
+                          <Typography.Text type="secondary" style={{ fontSize: 12.5 }}>
+                            OCR: {entry.ocr_status}; text used: {entry.transcript_source}
+                          </Typography.Text>
+                        )}
+                        <Space wrap size={10}>
+                          {entry.original_data_url && (
+                            <a href={entry.original_data_url} download={entry.file_name || "evidence-image"}>
+                              <Button>Download original screenshot</Button>
+                            </a>
+                          )}
+                          <Button danger size="small" disabled={busy} onClick={() => void deleteEntry(entry.id)}>
+                            Delete entry
+                          </Button>
+                        </Space>
+                      </div>
+                    </Card>
+                  </div>
+                );
+              })}
             </div>
           )}
 

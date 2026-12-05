@@ -195,6 +195,9 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               },
             ]
           : []),
+        ...(member.role === "admin"
+          ? [{ href: "/admin", label: "Admin", icon: <SettingOutlined />, active: pathname === "/admin" }]
+          : []),
         { href: "/settings", label: "Safety", icon: <SettingOutlined />, active: pathname === "/settings" },
       ]
     : [

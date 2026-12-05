@@ -15,6 +15,20 @@ interface ConsultationResult { id: string; status: string; shared_note: string }
 
 function displayTime(value: string): string { return new Date(value).toLocaleString(); }
 
+function isReportableEntry(entry: EvidenceEntry): boolean {
+  if (entry.assessment.document_worthy === false) return false;
+  const harmCats = entry.assessment.categories.filter((c) => c !== "non_abusive");
+  if (
+    entry.assessment.categories.includes("non_abusive") &&
+    harmCats.length === 0 &&
+    entry.assessment.crisis_signals.length === 0 &&
+    entry.assessment.severity === "none"
+  ) {
+    return false;
+  }
+  return true;
+}
+
 function complaintTemplate(summary: string, actions: string): string {
   return [
     "To whom it may concern,",
@@ -27,6 +41,9 @@ function complaintTemplate(summary: string, actions: string): string {
 }
 
 export function IncidentExport({ entries, lang }: { entries: EvidenceEntry[]; lang: LanguageCode }) {
+  const reportableEntries = entries.filter(isReportableEntry);
+  const excludedCount = entries.length - reportableEntries.length;
+
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [summary, setSummary] = useState("");
   const [actions, setActions] = useState("");
@@ -41,7 +58,7 @@ export function IncidentExport({ entries, lang }: { entries: EvidenceEntry[]; la
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState<string | null>(null);
 
-  const selected = entries.filter((entry) => selectedIds.includes(entry.id)).sort((a, b) => a.occurred_at.localeCompare(b.occurred_at));
+  const selected = reportableEntries.filter((entry) => selectedIds.includes(entry.id)).sort((a, b) => a.occurred_at.localeCompare(b.occurred_at));
   const helperPreview = selected.map((entry) => `${displayTime(entry.occurred_at)} on ${entry.platform}: ${entry.redacted_text}`).join("\n\n").slice(0, 1500);
   const guide = selected.find((entry) => entry.guidance)?.guidance;
 
@@ -83,6 +100,7 @@ export function IncidentExport({ entries, lang }: { entries: EvidenceEntry[]; la
             categories: entry.assessment.categories,
             crisis_signals: entry.assessment.crisis_signals,
             severity: entry.assessment.severity,
+            document_worthy: entry.assessment.document_worthy ?? true,
           })),
         }),
       });
@@ -128,16 +146,32 @@ export function IncidentExport({ entries, lang }: { entries: EvidenceEntry[]; la
     }
   };
 
+  if (reportableEntries.length === 0) {
+    return (
+      <Card title={<span style={{ fontFamily: "var(--font-display)", fontSize: 20, fontWeight: 500 }}>Incident report not needed</span>}>
+        <div style={{ display: "grid", gap: 12 }}>
+          <Typography.Text type="secondary">
+            Your saved entries were marked as non-abusive or lacking harm context, so an incident report is not generated for them. If someone is harassing, threatening, or repeatedly contacting you after a block, add an entry describing that incident.
+          </Typography.Text>
+          <div>
+            <Link href="/resources"><Button>Online safety steps and support contacts</Button></Link>
+          </div>
+        </div>
+      </Card>
+    );
+  }
+
   return (
     <div className="ehit-stack">
       <Card title={<span style={{ fontFamily: "var(--font-display)", fontSize: 20, fontWeight: 500 }}>Prepare a report from your timeline</span>}>
         <div style={{ display: "grid", gap: 14 }}>
           <Typography.Text type="secondary">
             Choose exactly which incidents to include. The report lists dates, notes, selected transcripts, and hashes. Original screenshots stay in your device vault.
+            {excludedCount > 0 ? ` (${excludedCount} non-abusive log entry excluded.)` : ""}
           </Typography.Text>
 
           <div style={{ display: "grid", gap: 8, padding: "12px 14px", background: "var(--bg-canvas)", border: "1px solid var(--border)", borderRadius: 10 }}>
-            {entries.map((entry) => (
+            {reportableEntries.map((entry) => (
               <Checkbox key={entry.id} checked={selectedIds.includes(entry.id)} onChange={(event) => toggleEntry(entry.id, event.target.checked)}>
                 {entry.platform} - {displayTime(entry.occurred_at)}
               </Checkbox>
