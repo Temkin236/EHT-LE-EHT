@@ -64,40 +64,50 @@ export default function HelperPage() {
 
   if (!member || !["helper", "admin"].includes(member.role)) {
     return (
-      <Card>
-        <Space orientation="vertical" size={10}>
-          <Typography.Title level={4} style={{ margin: 0 }}>Helper Console</Typography.Title>
-          <Typography.Text type="secondary">Sign in with a verified Helper account (e.g. Helper-EWLA).</Typography.Text>
-          <Link href="/staff"><Button type="primary">Staff Sign-In</Button></Link>
-        </Space>
-      </Card>
+      <div className="ehit-surface" style={{ display: "grid", gap: 14, maxWidth: 540 }}>
+        <h1 className="ehit-display ehit-display--page">Helper Console</h1>
+        <Typography.Text type="secondary">Sign in with a verified Helper account (e.g. Helper-EWLA).</Typography.Text>
+        <div>
+          <Link href="/staff"><Button type="primary" size="large">Staff Sign-In</Button></Link>
+        </div>
+      </div>
     );
   }
 
   return (
-    <Space orientation="vertical" size={16} style={{ width: "100%" }}>
+    <div className="ehit-stack">
       {contextHolder}
-      <Typography.Title level={3} style={{ margin: 0 }}>
-        <SafetyCertificateOutlined /> Consented Helper Consultations
-      </Typography.Title>
-      <Alert
-        type="info"
-        showIcon
-        description="You see only what the member explicitly opted in to share (FR-4.6, FR-11.3). All queue views and replies are audit logged (FR-11.10)."
-      />
+      <div className="ehit-page-head">
+        <div style={{ display: "grid", gap: 6 }}>
+          <span className="ehit-eyebrow">Verified helper access</span>
+          <h1 className="ehit-display ehit-display--page">
+            <SafetyCertificateOutlined style={{ marginRight: 8, fontSize: 24, color: "var(--sage)" }} />
+            Consented Helper Consultations
+          </h1>
+        </div>
+      </div>
+
+      <div className="ehit-callout ehit-callout--sage">
+        <Typography.Text style={{ fontSize: 13.5 }}>
+          You see only what the member explicitly opted in to share (FR-4.6, FR-11.3). All queue views and replies are audit logged (FR-11.10).
+        </Typography.Text>
+      </div>
+
       {items.length === 0 ? (
         <Card><Typography.Text type="secondary">No open consultation requests.</Typography.Text></Card>
       ) : (
         items.map((c) => (
-          <Card key={c.id} style={{ borderRadius: 14 }}>
-            <Space orientation="vertical" size={8} style={{ width: "100%" }}>
-              <Space wrap>
-                <Tag color="purple">{c.member_handle}</Tag>
-                <Tag color="green">{c.category}</Tag>
-                <Tag>{c.preferred_language}</Tag>
-                <Tag>{c.status}</Tag>
+          <Card key={c.id}>
+            <Space orientation="vertical" size={10} style={{ width: "100%" }}>
+              <Space wrap size={6}>
+                <Tag color="purple" style={{ margin: 0 }}>{c.member_handle}</Tag>
+                <Tag color="green" style={{ margin: 0 }}>{c.category}</Tag>
+                <Tag style={{ margin: 0 }}>{c.preferred_language}</Tag>
+                <Tag style={{ margin: 0 }}>{c.status}</Tag>
               </Space>
-              <Typography.Text>{c.shared_note || "(No optional note shared)"}</Typography.Text>
+              <Typography.Paragraph style={{ margin: 0, padding: "12px 14px", background: "var(--bg-canvas)", border: "1px solid var(--border)", borderRadius: 10 }}>
+                {c.shared_note || "(No optional note shared)"}
+              </Typography.Paragraph>
               {c.helper_response && (
                 <Alert type="success" title="Helper Response" description={c.helper_response} />
               )}
@@ -115,6 +125,6 @@ export default function HelperPage() {
           </Card>
         ))
       )}
-    </Space>
+    </div>
   );
 }

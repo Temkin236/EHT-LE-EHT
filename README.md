@@ -1,6 +1,6 @@
-# Ehit Le Ehit
+# ምርኩዝ
 
-Ehit Le Ehit is a privacy-focused community prototype for women facing online harassment. Members join topic circles under a random handle, read and take part in conversations, and can reach online safety guidance, support contacts, and verified-role helpers. The same app includes a public safety guide and a private evidence timeline.
+ምርኩዝ is a privacy-focused community prototype for women facing online harassment. Members join topic circles under a random handle, read and take part in conversations, and can reach online safety guidance, support contacts, and verified-role helpers. The same app includes a public safety guide and a private evidence timeline.
 
 ## Run the prototype
 
@@ -15,6 +15,16 @@ Open <http://localhost:3000>. The API health endpoint is <http://localhost:8000/
 The member-facing help path is **Learn** and **Support resources** (`/resources`): practical steps for online harassment, blackmail, stalking, and account safety, plus legal and emotional support contacts. The old `/crisis` URL redirects to this page. Ehit does not claim to provide emergency response.
 
 The public landing page is `/`. It links to Learn, Support resources, and Join. After joining, members land on `/app`, where Community, AI companion, and Evidence timeline are grouped. Member tools require a session; circle posts additionally require joining that circle. The web UI limits post text selection, copying, dragging, context menus, and printing. No website can reliably prevent operating system screenshots, another camera, or a determined user from recording visible text. The posting flow tells members to remove identifying details before sharing.
+
+## Check the community feed, questions, and polls
+
+1. Rebuild the API after pulling these changes. The API container runs `alembic upgrade head` at startup; the new migration adds post types and private poll votes.
+2. Sign in as a member and open **Community**. You should see recent posts from joined circles, search, All posts / Questions / Polls filters, and a circle picker for **New post**.
+3. Choose a joined circle and select **New post**. Try Story, Question, and Poll. A poll needs 2 to 5 distinct choices. The same safety warning and moderation flow apply to the question and every poll choice.
+4. Vote on a poll. Results appear as percentages; change your choice or remove your vote. Refresh and confirm the vote persists. Another joined member can vote once independently, while an unjoined member cannot read or vote in that circle.
+5. Open a question, select **Reply**, submit a safe response, and expand **Replies**. Report and support controls remain on each post.
+
+The feed layout uses the supplied Flo screenshots as interaction inspiration while retaining Ehit's own colors, anonymous handles, access rules, and safer posting flow. Poll votes are stored per member but only aggregate counts and the current viewer's choice are returned.
 
 Keep an existing `.env` file. For a new setup, copy `.env.example` to `.env`. Before starting Docker, ensure `.env` has non-empty `DB_PASSWORD`, `JWT_SECRET`, and `ID_HASH_PEPPER` values. Use long random values; do not commit or share them. Docker Compose supplies the local database URL to the API container, even if `DATABASE_URL` in `.env` points elsewhere.
 

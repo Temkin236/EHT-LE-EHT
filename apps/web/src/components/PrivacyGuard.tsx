@@ -303,7 +303,7 @@ export function PrivacyGuardMonitor({
           releaseMonitorHardware();
           return;
         }
-      analyzer = nextAnalyzer;
+        analyzer = nextAnalyzer;
         restoreStreak = 0;
         unverifiedStreak = 0;
         setCameraState("watching");
@@ -341,7 +341,7 @@ export function PrivacyGuardMonitor({
     };
 
     const handleTemplateUpdated = () => {
-      reloadTemplate().catch(() => {});
+      reloadTemplate().catch(() => { });
     };
 
     document.addEventListener("visibilitychange", handleVisibilityChange);

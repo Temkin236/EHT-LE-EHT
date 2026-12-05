@@ -24,6 +24,7 @@ def companion_chat(
         db,
         message=payload.message,
         language=payload.language or member.preferred_language,
+        history=[{"role": h.role, "text": h.text} for h in payload.history],
     )
     return CompanionChatResponse(
         reply=result.reply,

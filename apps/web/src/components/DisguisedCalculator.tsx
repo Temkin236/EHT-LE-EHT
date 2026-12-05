@@ -101,6 +101,8 @@ const KEYS = [
   "C", "0", "=", "+",
 ];
 
+const OPERATORS = new Set(["/", "*", "-", "+"]);
+
 function safeEval(expr: string): string {
   const cleaned = expr.replace(/[^0-9+\-*/.]/g, "");
   if (!cleaned) return "0";
@@ -525,40 +527,25 @@ export function DisguisedCalculator({
             </Typography.Text>
           </div>
 
-          <div
-            data-testid="calculator-display"
-            style={{
-              background: "#EFEAE0",
-              borderRadius: 12,
-              padding: "16px 14px",
-              textAlign: "right",
-              fontSize: 28,
-              fontWeight: 600,
-              color: "#232126",
-              overflowX: "auto",
-            }}
-          >
+          <div data-testid="calculator-display" className="decoy-calc-display">
             {display}
           </div>
 
-          <div
-            style={{
-              display: "grid",
-              gridTemplateColumns: "repeat(4, 1fr)",
-              gap: 10,
-            }}
-          >
-            {KEYS.map((key) => (
-              <Button
-                key={key}
-                size="large"
-                type={key === "=" ? "primary" : "default"}
-                onClick={() => pressKey(key)}
-                style={{ height: 54, fontSize: 18 }}
-              >
-                {key}
-              </Button>
-            ))}
+          <div className="decoy-calc-grid">
+            {KEYS.map((key) => {
+              const cls =
+                key === "="
+                  ? "decoy-calc-key decoy-calc-key--eq"
+                  : key === "C"
+                    ? "decoy-calc-key decoy-calc-key--clear"
+                    : OPERATORS.has(key)
+                      ? "decoy-calc-key decoy-calc-key--op"
+                      : "decoy-calc-key";
+              return (
+                <button key={key} type="button" onClick={() => pressKey(key)} className={cls}>
+                  {key}
+                </Button>
+              ))}
           </div>
         </Space>
       </Card>

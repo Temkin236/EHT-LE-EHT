@@ -5,7 +5,7 @@ from __future__ import annotations
 import json
 import logging
 from threading import Lock
-from typing import Any, List, Optional, Tuple, Type, TypeVar
+from typing import Any, List, Literal, Optional, Tuple, Type, TypeVar
 
 import httpx
 from google import genai
@@ -165,26 +165,24 @@ def generate_structured_json(
     temperature: float = 0.1,
     safety_settings: Optional[List[types.SafetySetting]] = None,
     gemini_client_cls: Any = genai.Client,
+    provider_order: Literal["gemini_first", "groq_first"] = "gemini_first",
 ) -> Tuple[T, str]:
-    """Call Gemini keys with automatic failover, then Groq keys if all Gemini keys fail."""
+    """Call configured LLM providers in requested order with multi-key failover."""
     settings = get_settings()
     last_exc: Exception = RuntimeError("No LLM API keys configured.")
 
-    if settings.gemini_key_list:
-        try:
-            return _call_gemini_with_failover(
-                schema_model=schema_model,
-                system_instruction=system_instruction,
-                user_prompt=user_prompt,
-                max_output_tokens=max_output_tokens,
-                temperature=temperature,
-                safety_settings=safety_settings,
-                gemini_client_cls=gemini_client_cls,
-            )
-        except Exception as exc:
-            last_exc = exc
+    def _try_gemini() -> Tuple[T, str]:
+        return _call_gemini_with_failover(
+            schema_model=schema_model,
+            system_instruction=system_instruction,
+            user_prompt=user_prompt,
+            max_output_tokens=max_output_tokens,
+            temperature=temperature,
+            safety_settings=safety_settings,
+            gemini_client_cls=gemini_client_cls,
+        )
 
-    if settings.groq_key_list:
+    def _try_groq() -> Tuple[T, str]:
         return _call_groq_with_failover(
             schema_model=schema_model,
             system_instruction=system_instruction,
@@ -192,5 +190,23 @@ def generate_structured_json(
             max_output_tokens=max_output_tokens,
             temperature=temperature,
         )
+
+    steps = []
+    if provider_order == "groq_first":
+        if settings.groq_key_list:
+            steps.append(_try_groq)
+        if settings.gemini_key_list:
+            steps.append(_try_gemini)
+    else:
+        if settings.gemini_key_list:
+            steps.append(_try_gemini)
+        if settings.groq_key_list:
+            steps.append(_try_groq)
+
+    for fn in steps:
+        try:
+            return fn()
+        except Exception as exc:
+            last_exc = exc
 
     raise last_exc

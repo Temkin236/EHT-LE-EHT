@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useState } from "react";
-import { Alert, Button, Card, Checkbox, Input, Select, Space, Typography } from "antd";
+import { Alert, Button, Card, Checkbox, Input, Select, Typography } from "antd";
 import Link from "next/link";
 import { API_BASE_URL, apiFetch } from "@/src/lib/api";
 import type { EvidenceEntry } from "@/src/lib/evidence-vault";
@@ -129,37 +129,86 @@ export function IncidentExport({ entries, lang }: { entries: EvidenceEntry[]; la
   };
 
   return (
-    <Space orientation="vertical" size={16} style={{ width: "100%" }}>
-      <Card title="Prepare a report from your timeline">
-        <Space orientation="vertical" size={12} style={{ width: "100%" }}>
-          <Typography.Text>Choose exactly which incidents to include. The report lists dates, notes, selected transcripts, and hashes. Original screenshots stay in your device vault.</Typography.Text>
-          {entries.map((entry) => <Checkbox key={entry.id} checked={selectedIds.includes(entry.id)} onChange={(event) => toggleEntry(entry.id, event.target.checked)}>{entry.platform} - {displayTime(entry.occurred_at)}</Checkbox>)}
-          <Typography.Text strong>Incident summary in your own words</Typography.Text>
-          <Input.TextArea rows={3} maxLength={2000} value={summary} onChange={(event) => { setSummary(event.target.value); setExportConsent(false); }} placeholder="What happened across these incidents? Review this before exporting." />
-          <Typography.Text strong>Actions you took (optional)</Typography.Text>
-          <Input.TextArea rows={2} maxLength={2000} value={actions} onChange={(event) => { setActions(event.target.value); setExportConsent(false); }} placeholder="For example: saved messages, changed a password, contacted a service." />
-          <Typography.Text>Guidance topic for the report</Typography.Text>
-          <Select value={category} onChange={(value) => { setCategory(value); setExportConsent(false); }} options={[
-            { value: "rights_and_privacy", label: "Rights and privacy" },
-            { value: "blackmail", label: "Blackmail" },
-            { value: "stalking", label: "Stalking" },
-            { value: "ncii", label: "Non-consensual content sharing" },
-          ]} style={{ width: "100%" }} />
-          <Checkbox checked={includeOriginal} onChange={(event) => { setIncludeOriginal(event.target.checked); setExportConsent(false); }}>Include original transcripts instead of redacted versions</Checkbox>
-          {includeOriginal && <Alert type="warning" showIcon title="Original text may identify people" description="Only select this if you intend to share the resulting PDF privately with a trusted recipient." />}
-          <Checkbox checked={includeComplaint} onChange={(event) => { setIncludeComplaint(event.target.checked); setExportConsent(false); if (event.target.checked && !complaint) setComplaint(complaintTemplate(summary, actions)); }}>Include an editable complaint draft</Checkbox>
-          {includeComplaint && <Input.TextArea rows={9} maxLength={4000} value={complaint} onChange={(event) => { setComplaint(event.target.value); setExportConsent(false); }} aria-label="Editable complaint draft" />}
-          <Alert type="info" showIcon title="Private export disclosure" description="Selected text, dates, hashes, notes, and your report wording are sent temporarily to Ehit's API to create the PDF. The API does not save them or your PDF. This does not file a complaint or prove that evidence is authentic." />
-          <Checkbox checked={exportConsent} onChange={(event) => setExportConsent(event.target.checked)}>I reviewed the selected details and want to generate this PDF.</Checkbox>
-          <Button type="primary" loading={busy} onClick={() => void exportPdf()}>Download incident-report PDF</Button>
-        </Space>
+    <div className="ehit-stack">
+      <Card title={<span style={{ fontFamily: "var(--font-display)", fontSize: 20, fontWeight: 500 }}>Prepare a report from your timeline</span>}>
+        <div style={{ display: "grid", gap: 14 }}>
+          <Typography.Text type="secondary">
+            Choose exactly which incidents to include. The report lists dates, notes, selected transcripts, and hashes. Original screenshots stay in your device vault.
+          </Typography.Text>
+
+          <div style={{ display: "grid", gap: 8, padding: "12px 14px", background: "var(--bg-canvas)", border: "1px solid var(--border)", borderRadius: 10 }}>
+            {entries.map((entry) => (
+              <Checkbox key={entry.id} checked={selectedIds.includes(entry.id)} onChange={(event) => toggleEntry(entry.id, event.target.checked)}>
+                {entry.platform} - {displayTime(entry.occurred_at)}
+              </Checkbox>
+            ))}
+          </div>
+
+          <div style={{ display: "grid", gap: 6 }}>
+            <Typography.Text strong>Incident summary in your own words</Typography.Text>
+            <Input.TextArea rows={3} maxLength={2000} value={summary} onChange={(event) => { setSummary(event.target.value); setExportConsent(false); }} placeholder="What happened across these incidents? Review this before exporting." />
+          </div>
+
+          <div style={{ display: "grid", gap: 6 }}>
+            <Typography.Text strong>Actions you took (optional)</Typography.Text>
+            <Input.TextArea rows={2} maxLength={2000} value={actions} onChange={(event) => { setActions(event.target.value); setExportConsent(false); }} placeholder="For example: saved messages, changed a password, contacted a service." />
+          </div>
+
+          <div style={{ display: "grid", gap: 6 }}>
+            <Typography.Text strong>Guidance topic for the report</Typography.Text>
+            <Select value={category} onChange={(value) => { setCategory(value); setExportConsent(false); }} options={[
+              { value: "rights_and_privacy", label: "Rights and privacy" },
+              { value: "blackmail", label: "Blackmail" },
+              { value: "stalking", label: "Stalking" },
+              { value: "ncii", label: "Non-consensual content sharing" },
+            ]} style={{ width: "100%" }} />
+          </div>
+
+          <Checkbox checked={includeOriginal} onChange={(event) => { setIncludeOriginal(event.target.checked); setExportConsent(false); }}>
+            Include original transcripts instead of redacted versions
+          </Checkbox>
+          {includeOriginal && (
+            <Alert type="warning" showIcon title="Original text may identify people" description="Only select this if you intend to share the resulting PDF privately with a trusted recipient." />
+          )}
+
+          <Checkbox checked={includeComplaint} onChange={(event) => { setIncludeComplaint(event.target.checked); setExportConsent(false); if (event.target.checked && !complaint) setComplaint(complaintTemplate(summary, actions)); }}>
+            Include an editable complaint draft
+          </Checkbox>
+          {includeComplaint && (
+            <Input.TextArea rows={9} maxLength={4000} value={complaint} onChange={(event) => { setComplaint(event.target.value); setExportConsent(false); }} aria-label="Editable complaint draft" />
+          )}
+
+          <Typography.Text type="secondary" style={{ fontSize: 13 }}>
+            Private export disclosure: selected text, dates, hashes, and wording go temporarily to the API to build the PDF in memory (never saved, and does not file a complaint).
+          </Typography.Text>
+
+          <Checkbox checked={exportConsent} onChange={(event) => setExportConsent(event.target.checked)}>
+            I reviewed the selected details and want to generate this PDF.
+          </Checkbox>
+          <div>
+            <Button type="primary" size="large" loading={busy} onClick={() => void exportPdf()}>
+              Download incident-report PDF
+            </Button>
+          </div>
+        </div>
       </Card>
 
-      <Card title="Guidance and a human helper">
-        <Space orientation="vertical" size={12} style={{ width: "100%" }}>
-          {guide && <><Typography.Text strong>{guide.title}</Typography.Text>{guide.steps.slice(0, 3).map((step, index) => <Typography.Text key={index}>{index + 1}. {step}</Typography.Text>)}</>}
-          <Link href="/resources"><Button>Online safety steps and support contacts</Button></Link>
-          <Typography.Text>Choose a helper request category. A helper receives only the preview below after you opt in. Original screenshots and full transcripts remain in your vault.</Typography.Text>
+      <Card title={<span style={{ fontFamily: "var(--font-display)", fontSize: 20, fontWeight: 500 }}>Guidance and a human helper</span>}>
+        <div style={{ display: "grid", gap: 12 }}>
+          {guide && (
+            <div className="ehit-callout ehit-callout--sage">
+              <Typography.Text strong>{guide.title}</Typography.Text>
+              {guide.steps.slice(0, 3).map((step, index) => (
+                <Typography.Text key={index} style={{ fontSize: 14 }}>{index + 1}. {step}</Typography.Text>
+              ))}
+            </div>
+          )}
+          <div>
+            <Link href="/resources"><Button>Online safety steps and support contacts</Button></Link>
+          </div>
+          <Typography.Text type="secondary">
+            Choose a helper request category. A helper receives only the preview below after you opt in. Original screenshots and full transcripts remain in your vault.
+          </Typography.Text>
           <Select value={helperCategory} onChange={setHelperCategory} options={[
             { value: "legal_aid", label: "Legal aid" }, { value: "counseling", label: "Counseling" },
             { value: "blackmail", label: "Blackmail" }, { value: "stalking", label: "Stalking" },
@@ -167,12 +216,16 @@ export function IncidentExport({ entries, lang }: { entries: EvidenceEntry[]; la
           ]} style={{ width: "100%" }} />
           <Typography.Text strong>Exactly what will be shared</Typography.Text>
           <Input.TextArea rows={5} value={helperPreview} readOnly aria-label="Redacted helper sharing preview" />
-          <Checkbox checked={helperConsent} onChange={(event) => setHelperConsent(event.target.checked)}>I choose to share this redacted preview with a helper.</Checkbox>
-          <Button loading={busy} onClick={() => void requestHelper()}>Request a helper</Button>
-        </Space>
+          <Checkbox checked={helperConsent} onChange={(event) => setHelperConsent(event.target.checked)}>
+            I choose to share this redacted preview with a helper.
+          </Checkbox>
+          <div>
+            <Button size="large" loading={busy} onClick={() => void requestHelper()}>Request a helper</Button>
+          </div>
+        </div>
       </Card>
       {error && <Alert type="error" showIcon title={error} />}
       {success && <Alert type="success" showIcon title={success} />}
-    </Space>
+    </div>
   );
 }

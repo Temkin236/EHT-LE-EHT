@@ -1,64 +1,130 @@
 "use client";
 
-import { Button, Card, Space, Typography } from "antd";
-import { BookOutlined, LockOutlined, SafetyOutlined, TeamOutlined } from "@ant-design/icons";
+import { Button, Space, Typography } from "antd";
+import {
+  ArrowRightOutlined,
+  BookOutlined,
+  LockOutlined,
+  SafetyOutlined,
+  TeamOutlined,
+} from "@ant-design/icons";
 import Link from "next/link";
+
+const TRUST_NOTES = [
+  "Random anonymous handle — your real name is never shown.",
+  "Five Ethiopian languages supported across guides and tools.",
+  "Evidence notes and screenshots stay encrypted on your device.",
+];
 
 export default function HomePage() {
   return (
-    <Space orientation="vertical" size={16} style={{ width: "100%" }}>
-      <Card style={{ background: "#F1EBF4", borderColor: "#E1D3E8" }}>
-        <Space orientation="vertical" size={14} style={{ width: "100%" }}>
-          <Typography.Title level={2} style={{ margin: 0 }}>A safer place to face online harassment</Typography.Title>
-          <Typography.Text style={{ fontSize: 16 }}>
-            Ehit Le Ehit helps women learn safer online steps, find support resources, and join private topic circles under an anonymous handle.
+    <div className="ehit-stack">
+      <section className="ehit-surface--hero">
+        <div className="ehit-hero-grid">
+          <div style={{ display: "grid", gap: 16 }}>
+            <span className="ehit-eyebrow">Private · Women-only · Multilingual</span>
+            <h1 className="ehit-display ehit-display--hero">
+              A safer place to face online harassment
+            </h1>
+            <p className="ehit-lead">
+              ምርኩዝ helps women learn safer online steps, reach support contacts, and talk in private topic circles under an anonymous handle.
+            </p>
+            <Space wrap size={10} style={{ marginTop: 4 }}>
+              <Link href="/onboarding">
+                <Button type="primary" size="large" icon={<TeamOutlined />}>
+                  Join the community
+                </Button>
+              </Link>
+              <Link href="/resources">
+                <Button size="large" icon={<SafetyOutlined />}>
+                  Support resources
+                </Button>
+              </Link>
+            </Space>
+          </div>
+
+          <aside className="ehit-hero-aside" aria-label="Privacy commitments">
+            <Typography.Text strong style={{ fontSize: 13.5, color: "var(--plum-deep)" }}>
+              Built for discretion
+            </Typography.Text>
+            {TRUST_NOTES.map((note) => (
+              <div key={note} className="ehit-trust-item">
+                <span className="ehit-trust-dot" aria-hidden="true" />
+                <span>{note}</span>
+              </div>
+            ))}
+          </aside>
+        </div>
+      </section>
+
+      <section style={{ display: "grid", gap: 12 }}>
+        <div className="ehit-section-head">
+          <h2 className="ehit-display ehit-display--section">Start here, without joining</h2>
+          <Typography.Text type="secondary" style={{ fontSize: 13.5 }}>
+            No account or verification required
           </Typography.Text>
-          <Space wrap>
-            <Link href="/onboarding"><Button type="primary" size="large" icon={<TeamOutlined />}>Join the community</Button></Link>
-            <Link href="/awareness"><Button size="large" icon={<BookOutlined />}>Read the safety guide</Button></Link>
+        </div>
+
+        <div className="ehit-card-grid">
+          <Link href="/awareness">
+            <div className="ehit-action-card">
+              <div style={{ display: "grid", gap: 10 }}>
+                <span className="ehit-icon-frame ehit-icon-frame--sage">
+                  <BookOutlined />
+                </span>
+                <Typography.Text strong style={{ fontSize: 16 }}>
+                  Online safety guide
+                </Typography.Text>
+                <Typography.Text type="secondary">
+                  Immediate steps for blackmail, stalking, leaked images, and securing your accounts.
+                </Typography.Text>
+              </div>
+              <span style={{ fontSize: 13.5, fontWeight: 600, color: "var(--sage)", display: "inline-flex", alignItems: "center", gap: 6 }}>
+                Read safety steps <ArrowRightOutlined style={{ fontSize: 12 }} />
+              </span>
+            </div>
+          </Link>
+
+          <Link href="/resources">
+            <div className="ehit-action-card">
+              <div style={{ display: "grid", gap: 10 }}>
+                <span className="ehit-icon-frame ehit-icon-frame--clay">
+                  <SafetyOutlined />
+                </span>
+                <Typography.Text strong style={{ fontSize: 16 }}>
+                  Support contacts
+                </Typography.Text>
+                <Typography.Text type="secondary">
+                  Direct phone numbers for legal aid and confidential emotional support services.
+                </Typography.Text>
+              </div>
+              <span style={{ fontSize: 13.5, fontWeight: 600, color: "var(--clay)", display: "inline-flex", alignItems: "center", gap: 6 }}>
+                View support contacts <ArrowRightOutlined style={{ fontSize: 12 }} />
+              </span>
+            </div>
+          </Link>
+        </div>
+      </section>
+
+      <section className="ehit-surface ehit-surface--subtle" style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 18, flexWrap: "wrap" }}>
+        <div style={{ display: "grid", gap: 6, maxWidth: 540 }}>
+          <Space size={8}>
+            <LockOutlined style={{ color: "var(--plum)" }} />
+            <Typography.Text strong style={{ fontSize: 16 }}>Inside the community</Typography.Text>
           </Space>
-        </Space>
-      </Card>
-
-      <Typography.Title level={3} style={{ marginBottom: 0 }}>Start here, without joining</Typography.Title>
-      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))", gap: 12 }}>
-        <Link href="/awareness">
-          <Card hoverable style={{ height: "100%" }}>
-            <Space orientation="vertical" size={7}>
-              <BookOutlined style={{ fontSize: 22, color: "#3D6B5E" }} />
-              <Typography.Text strong>Learn safer online steps</Typography.Text>
-              <Typography.Text type="secondary">Practical guidance on harassment, stalking, blackmail, leaked images, and protecting your identity.</Typography.Text>
-            </Space>
-          </Card>
+          <Typography.Text type="secondary">
+            Members get private topic circles, an on-device AI safety companion, and an encrypted local timeline for incidents and PDF reports.
+          </Typography.Text>
+        </div>
+        <Link href="/onboarding">
+          <Button type="primary" size="large">Verify & join</Button>
         </Link>
-        <Link href="/resources">
-          <Card hoverable style={{ height: "100%" }}>
-            <Space orientation="vertical" size={7}>
-              <SafetyOutlined style={{ fontSize: 22, color: "#3D6B5E" }} />
-              <Typography.Text strong>Support resources</Typography.Text>
-              <Typography.Text type="secondary">Find online safety steps and contacts for legal or emotional support.</Typography.Text>
-            </Space>
-          </Card>
-        </Link>
-      </div>
+      </section>
 
-      <Card title="If harassment is happening now">
-        <Space orientation="vertical" size={8}>
-          <Typography.Text>1. Pause before replying. Keep a private copy of messages or account links.</Typography.Text>
-          <Typography.Text>2. Secure your account: change the password, enable two-factor authentication, and review active sessions.</Typography.Text>
-          <Typography.Text>3. If someone threatens to share intimate content, avoid paying or sending more content. Seek advice from a trusted person or support service.</Typography.Text>
-          <Link href="/resources"><Button>See support contacts and next steps</Button></Link>
-        </Space>
-      </Card>
-
-      <Card>
-        <Space orientation="vertical" size={10}>
-          <Typography.Title level={4} style={{ margin: 0 }}><LockOutlined /> Inside the community</Typography.Title>
-          <Typography.Text>After joining, you can read and post in circles, ask the AI companion for guidance, and organize evidence in a private device vault. You choose what to share.</Typography.Text>
-          <Link href="/onboarding"><Button type="primary">Join to use member tools</Button></Link>
-        </Space>
-      </Card>
-      <Link href="/staff">Staff sign in</Link>
-    </Space>
+      <footer className="ehit-footer-note">
+        <span>Discreet by design · Quick Exit is always available at the top.</span>
+        <Link href="/staff" className="ehit-quiet-link">Staff sign in</Link>
+      </footer>
+    </div>
   );
 }

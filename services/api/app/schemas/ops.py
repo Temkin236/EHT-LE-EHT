@@ -39,9 +39,15 @@ class AuditLogOut(BaseModel):
     created_at: str
 
 
+class CompanionHistoryItem(BaseModel):
+    role: Literal["user", "assistant"]
+    text: str = Field(min_length=1, max_length=2000)
+
+
 class CompanionChatRequest(BaseModel):
     message: str = Field(min_length=1, max_length=2000)
     language: Literal["am", "om", "ti", "so", "en"] = "am"
+    history: List[CompanionHistoryItem] = Field(default_factory=list, max_length=12)
 
 
 class CompanionChatResponse(BaseModel):

@@ -1,4 +1,4 @@
-"""Ehit Le Ehit FastAPI application entry point."""
+"""ምርኩዝ FastAPI application entry point."""
 
 from __future__ import annotations
 
@@ -26,7 +26,7 @@ async def lifespan(_app: FastAPI):
 
 def create_app() -> FastAPI:
     settings = get_settings()
-    app = FastAPI(title="Ehit Le Ehit API", version="0.1.0", lifespan=lifespan)
+    app = FastAPI(title="ምርኩዝ API", version="0.1.0", lifespan=lifespan)
 
     app.add_middleware(
         CORSMiddleware,

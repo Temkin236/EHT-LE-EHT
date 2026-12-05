@@ -1,10 +1,11 @@
 "use client";
 
 import React, { useEffect, useState } from "react";
-import { Alert, Button, Card, Space, Tag, Typography } from "antd";
-import { SafetyCertificateOutlined, TeamOutlined } from "@ant-design/icons";
+import { Alert, Avatar, Button, Card, Input, Segmented, Select, Space, Tag, Typography } from "antd";
+import { CommentOutlined, HeartOutlined, PlusOutlined, SearchOutlined, TeamOutlined, UserOutlined } from "@ant-design/icons";
 import Link from "next/link";
 import { apiFetch } from "@/src/lib/api";
+import { avatarStyleForHandle } from "@/src/lib/avatar";
 import { useEhitApp } from "@/src/components/AppShell";
 import { ProtectedPost } from "@/src/components/ProtectedPost";
 import { t } from "@/src/lib/i18n";
@@ -19,124 +20,213 @@ interface CircleItem {
 
 interface PostItem {
   id: string;
+  parent_post_id?: string | null;
   author_handle: string;
   body: string;
+  kind: "discussion" | "question" | "poll";
+  poll_options: string[];
+  poll_vote_counts: number[];
+  reply_count: number;
+  reactions: Record<string, number>;
   created_at: string;
 }
 
-interface JoinedCircle {
+interface FeedPost {
   circle: CircleItem;
-  latestPost: PostItem | null;
+  post: PostItem;
 }
 
 export default function CommunityPage() {
   const { lang, member } = useEhitApp();
   const copy = t(lang);
-  const [joined, setJoined] = useState<JoinedCircle[]>([]);
+  const [joined, setJoined] = useState<CircleItem[]>([]);
+  const [feed, setFeed] = useState<FeedPost[]>([]);
+  const [selectedCircleId, setSelectedCircleId] = useState<string | null>(null);
+  const [filter, setFilter] = useState<"all" | "question" | "poll">("all");
+  const [search, setSearch] = useState("");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
     if (!member || member.role !== "member") return;
     let active = true;
-
     const load = async () => {
       setLoading(true);
       setError(null);
       try {
         const circles = await apiFetch<CircleItem[]>("/circles", { auth: true });
         const joinedCircles = circles.filter((circle) => circle.is_joined);
-        const rows = await Promise.all(
-          joinedCircles.map(async (circle): Promise<JoinedCircle> => {
-            const posts = await apiFetch<PostItem[]>(`/circles/${circle.id}/posts`, { auth: true });
-            return { circle, latestPost: posts[0] ?? null };
-          }),
-        );
-        if (active) setJoined(rows);
+        const rows = await Promise.all(joinedCircles.map(async (circle) => ({
+          circle,
+          posts: await apiFetch<PostItem[]>(`/circles/${circle.id}/posts`, { auth: true }),
+        })));
+        if (!active) return;
+        setJoined(joinedCircles);
+        setSelectedCircleId((current) => current && joinedCircles.some((circle) => circle.id === current) ? current : joinedCircles[0]?.id ?? null);
+        setFeed(rows.flatMap(({ circle, posts }) => posts.filter((post) => !post.parent_post_id).map((post) => ({ circle, post })))
+          .sort((a, b) => Date.parse(b.post.created_at) - Date.parse(a.post.created_at)));
       } catch (cause) {
         if (active) setError(cause instanceof Error ? cause.message : "Could not load community conversations.");
       } finally {
         if (active) setLoading(false);
       }
     };
-
     void load();
-    return () => {
-      active = false;
-    };
+    return () => { active = false; };
   }, [member]);
 
   if (!member || member.role !== "member") {
     return (
-      <Space orientation="vertical" size={16} style={{ width: "100%" }}>
-        <Card>
-          <Space orientation="vertical" size={14} style={{ width: "100%" }}>
-            <Typography.Title level={3} style={{ margin: 0 }}>
-              <TeamOutlined /> {copy.community}
-            </Typography.Title>
-            <Typography.Text>
-              Join private topic circles to read conversations, ask questions, and support other women under an anonymous handle.
-            </Typography.Text>
-            <Typography.Text type="secondary">
-              Community conversations require member verification in this hackathon prototype. The safety guide and support resources are public.
-            </Typography.Text>
-            <Link href="/onboarding">
-              <Button type="primary" size="large" block icon={<SafetyCertificateOutlined />}>
-                {copy.joinCommunity}
-              </Button>
-            </Link>
-            <Link href="/resources"><Button block>{copy.crisisHelp}</Button></Link>
-          </Space>
-        </Card>
-      </Space>
+      <div className="ehit-surface" style={{ display: "grid", gap: 14, maxWidth: 560 }}>
+        <span className="ehit-eyebrow">Anonymous community</span>
+        <div style={{ display: "flex", alignItems: "center", gap: 12, flexWrap: "wrap" }}>
+          <span className="ehit-icon-frame ehit-icon-frame--plum"><TeamOutlined /></span>
+          <h1 className="ehit-display ehit-display--page">{copy.community}</h1>
+        </div>
+        <Typography.Text type="secondary" style={{ fontSize: 15 }}>
+          Join private topic circles to read conversations, ask questions, and support other women under an anonymous handle.
+        </Typography.Text>
+        <Space wrap size={10}>
+          <Link href="/onboarding"><Button type="primary" size="large">{copy.joinCommunity}</Button></Link>
+          <Link href="/resources"><Button size="large">{copy.crisisHelp}</Button></Link>
+        </Space>
+      </div>
     );
   }
 
+  const visibleFeed = feed
+    .filter(({ post }) => filter === "all" || post.kind === filter)
+    .filter(({ circle, post }) => !search.trim() || `${post.body} ${circle.titles[lang] || circle.titles.en}`.toLocaleLowerCase().includes(search.trim().toLocaleLowerCase()))
+    .slice(0, 30);
+
   return (
-    <Space orientation="vertical" size={16} style={{ width: "100%" }}>
-      <Card>
-        <Space orientation="vertical" size={10} style={{ width: "100%" }}>
-          <Typography.Title level={3} style={{ margin: 0 }}>
-            <TeamOutlined /> {copy.community}
-          </Typography.Title>
+    <div className="ehit-stack">
+      <div className="ehit-page-head">
+        <div className="circle-feed-intro">
+          <span className="ehit-eyebrow">Anonymous handles only</span>
+          <h1 className="ehit-display ehit-display--page">{copy.community}</h1>
           <Typography.Text type="secondary">
-            Read and join conversations in your circles. Your handle is shown; your real name is not.
+            Private conversations from circles you joined. Your handle is shown; your real name is not.
           </Typography.Text>
-          <Link href="/circles"><Button type="primary">{copy.browseCircles}</Button></Link>
-        </Space>
-      </Card>
+        </div>
+        <Link href="/circles"><Button>Browse circles</Button></Link>
+      </div>
+
+      <div style={{ display: "grid", gap: 12 }}>
+        <Input
+          size="large"
+          prefix={<SearchOutlined style={{ color: "var(--ink-faint)" }} />}
+          placeholder="Search your conversations"
+          value={search}
+          onChange={(event) => setSearch(event.target.value)}
+          className="circle-search"
+          aria-label="Search community posts"
+        />
+        <Segmented
+          block
+          value={filter}
+          onChange={(value) => setFilter(value as "all" | "question" | "poll")}
+          options={[
+            { label: "All posts", value: "all" },
+            { label: "Questions", value: "question" },
+            { label: "Polls", value: "poll" },
+          ]}
+        />
+      </div>
+
+      <div className="community-compose-row">
+        <Select
+          value={selectedCircleId}
+          onChange={setSelectedCircleId}
+          placeholder="Choose a circle"
+          style={{ minWidth: 190, flex: 1 }}
+          options={joined.map((circle) => ({ value: circle.id, label: circle.titles[lang] || circle.titles.en || circle.slug }))}
+        />
+        {selectedCircleId && (
+          <Link href={`/circles/${selectedCircleId}?new=1`}>
+            <Button type="primary" icon={<PlusOutlined />}>New post</Button>
+          </Link>
+        )}
+      </div>
 
       {error && <Alert type="error" showIcon title={error} />}
-      <Typography.Title level={4} style={{ margin: 0 }}>{copy.recentConversations}</Typography.Title>
       {loading && <Typography.Text type="secondary">Loading conversations...</Typography.Text>}
       {!loading && !error && joined.length === 0 && (
         <Card>
-          <Typography.Text type="secondary">You have not joined a circle yet. Browse circles to find a conversation.</Typography.Text>
-        </Card>
-      )}
-      {!loading && joined.map(({ circle, latestPost }) => (
-        <Card key={circle.id}>
-          <Space orientation="vertical" size={8} style={{ width: "100%" }}>
-            <Space wrap>
-              <Typography.Title level={5} style={{ margin: 0 }}>
-                {circle.titles[lang] || circle.titles.en || circle.slug}
-              </Typography.Title>
-              <Tag>{circle.post_count} posts</Tag>
-            </Space>
-            {latestPost ? (
-              <ProtectedPost>
-                <Typography.Text type="secondary">Latest from {latestPost.author_handle}</Typography.Text>
-                <Typography.Paragraph ellipsis={{ rows: 2 }} style={{ margin: 0 }}>
-                  {latestPost.body}
-                </Typography.Paragraph>
-              </ProtectedPost>
-            ) : (
-              <Typography.Text type="secondary">No conversations yet. You can start one.</Typography.Text>
-            )}
-            <Link href={`/circles/${circle.id}`}><Button>{copy.openCommunity}</Button></Link>
+          <Space orientation="vertical" size={10}>
+            <Typography.Text type="secondary">Join a topic circle to see conversations here.</Typography.Text>
+            <Link href="/circles"><Button type="primary">Browse circles</Button></Link>
           </Space>
         </Card>
-      ))}
-    </Space>
+      )}
+
+      <div className="circle-feed-list">
+        {visibleFeed.map(({ circle, post }) => {
+          const circleName = circle.titles[lang] || circle.titles.en || circle.slug;
+          const totalVotes = post.poll_vote_counts.reduce((sum, count) => sum + count, 0);
+          return (
+            <div key={post.id}>
+              <ProtectedPost>
+                <Card className="circle-feed-card">
+                  <div className="circle-post-header">
+                    <Avatar
+                      size={38}
+                      icon={<UserOutlined />}
+                      className="circle-avatar"
+                      style={avatarStyleForHandle(post.author_handle)}
+                    />
+                    <div className="circle-author">
+                      <Typography.Text strong>{post.author_handle}</Typography.Text>
+                      <Typography.Text type="secondary" style={{ fontSize: 12.5 }}>
+                        {circleName} · {new Date(post.created_at).toLocaleDateString()}
+                      </Typography.Text>
+                    </div>
+                    <Tag color={post.kind === "poll" ? "purple" : post.kind === "question" ? "geekblue" : "default"} style={{ margin: 0 }}>
+                      {post.kind === "poll" ? "Poll" : post.kind === "question" ? "Question" : "Story"}
+                    </Tag>
+                  </div>
+                  <Typography.Paragraph className={post.kind === "discussion" ? "circle-post-body" : "circle-post-body circle-post-body--question"}>
+                    {post.body}
+                  </Typography.Paragraph>
+                  {post.kind === "poll" && (
+                    <div className="circle-poll">
+                      {post.poll_options.map((option, index) => (
+                        <div key={index} className="circle-poll-option">
+                          <span>{option}</span>
+                          <span style={{ fontWeight: 600, color: "var(--plum)" }}>
+                            {totalVotes ? `${Math.round(((post.poll_vote_counts[index] || 0) / totalVotes) * 100)}%` : "○"}
+                          </span>
+                        </div>
+                      ))}
+                      <Typography.Text type="secondary" style={{ fontSize: 12.5 }}>
+                        {totalVotes} {totalVotes === 1 ? "vote" : "votes"} · Open circle to vote
+                      </Typography.Text>
+                    </div>
+                  )}
+                  <div className="circle-post-actions">
+                    <span><HeartOutlined /> {post.reactions.support || 0}</span>
+                    <span><CommentOutlined /> {post.reply_count}</span>
+                    <Link href={`/circles/${circle.id}`} style={{ marginLeft: "auto" }}>
+                      <Button type="link">Open conversation</Button>
+                    </Link>
+                  </div>
+                </Card>
+              </ProtectedPost>
+            </div>
+          );
+        })}
+        {!loading && joined.length > 0 && visibleFeed.length === 0 && (
+          <Card>
+            <Typography.Text type="secondary">No posts match yet. Try another filter or start a post.</Typography.Text>
+          </Card>
+        )}
+      </div>
+
+      {selectedCircleId && (
+        <Link href={`/circles/${selectedCircleId}?new=1`}>
+          <Button type="primary" icon={<PlusOutlined />} className="circle-new-post-fab">New post</Button>
+        </Link>
+      )}
+    </div>
   );
 }

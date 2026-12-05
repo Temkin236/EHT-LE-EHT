@@ -86,7 +86,7 @@ export default function OnboardingPage() {
           encryption_scope: "Circle posts are server-moderated; companion chat stays on device.",
           ai_prototype_notice: "Hackathon prototype calls backend Gemini after stripping identifiers.",
           authority_disclosure_policy:
-            "Ehit Le Ehit never automatically forwards data to police; you control external reporting.",
+            "ምርኩዝ never automatically forwards data to police; you control external reporting.",
           sandbox_mode: true,
         });
       });
@@ -180,44 +180,61 @@ export default function OnboardingPage() {
   };
 
   return (
-    <Space orientation="vertical" size={16} style={{ width: "100%" }}>
+    <div className="ehit-stack">
       {contextHolder}
-      <Card>
-        <Space orientation="vertical" size={10} style={{ width: "100%" }}>
-          <Space wrap>
-            <SafetyCertificateOutlined style={{ fontSize: 22, color: "#5B3E6B" }} />
-            <Typography.Title level={3} style={{ margin: 0 }}>
-              Private Member Verification
-            </Typography.Title>
-            <Tag color="purple">Sandbox Mode (Test IDs Only)</Tag>
+      <div className="ehit-page-head">
+        <div style={{ display: "grid", gap: 6 }}>
+          <Space wrap size={8}>
+            <span className="ehit-eyebrow">Anonymous community entry</span>
+            <Tag color="purple" style={{ margin: 0 }}>Sandbox Mode (Test IDs Only)</Tag>
           </Space>
+          <h1 className="ehit-display ehit-display--page">
+            <SafetyCertificateOutlined style={{ marginRight: 8, fontSize: 24, color: "var(--plum)" }} />
+            Private Member Verification
+          </h1>
           <Typography.Text type="secondary">
-            Verification confirms women-only community access and prevents duplicate or revoked infiltrator accounts.
-            Your real name and ID are never displayed or saved.
+            Confirms women-only access without showing your name or ID to anyone.
           </Typography.Text>
-        </Space>
-      </Card>
+        </div>
+      </div>
 
       {disclosure && (
-        <Card title="Before You Verify (Privacy & Prototype Disclosure)">
-          <Space orientation="vertical" size={10} style={{ width: "100%" }}>
-            <Alert type="info" title="Discarded Immediately" description={disclosure.discarded_immediately.join("; ")} />
-            <Typography.Text>
-              <strong>What is kept:</strong> {disclosure.data_collected.join(" · ")}
-            </Typography.Text>
-            <Typography.Text>
-              <strong>Encryption & Moderation:</strong> {disclosure.encryption_scope}
-            </Typography.Text>
-            <Typography.Text>
-              <strong>AI Prototype Notice:</strong> {disclosure.ai_prototype_notice}
-            </Typography.Text>
-            <Typography.Text>
-              <strong>Authority Reporting Policy:</strong> {disclosure.authority_disclosure_policy}
-            </Typography.Text>
-            <Checkbox checked={consent} onChange={(e) => setConsent(e.target.checked)}>
-              I understand what is collected, what is discarded, and that my identity is never shown to other members.
-            </Checkbox>
-          </Space>
+        <Card title="Privacy & Prototype Disclosure">
+          <div style={{ display: "grid", gap: 14 }}>
+            <div className="ehit-callout ehit-callout--sage">
+              <Typography.Text strong style={{ color: "var(--sage)", fontSize: 13.5 }}>
+                Discarded Immediately
+              </Typography.Text>
+              <Typography.Text style={{ fontSize: 14 }}>
+                {disclosure.discarded_immediately.join("; ")}
+              </Typography.Text>
+            </div>
+
+            <div className="ehit-two-col">
+              <div style={{ padding: "12px 14px", background: "var(--bg-canvas)", border: "1px solid var(--border)", borderRadius: 10 }}>
+                <Typography.Text strong style={{ display: "block", marginBottom: 4, fontSize: 13 }}>What is kept</Typography.Text>
+                <Typography.Text type="secondary" style={{ fontSize: 13.5 }}>{disclosure.data_collected.join(" · ")}</Typography.Text>
+              </div>
+              <div style={{ padding: "12px 14px", background: "var(--bg-canvas)", border: "1px solid var(--border)", borderRadius: 10 }}>
+                <Typography.Text strong style={{ display: "block", marginBottom: 4, fontSize: 13 }}>Encryption & Moderation</Typography.Text>
+                <Typography.Text type="secondary" style={{ fontSize: 13.5 }}>{disclosure.encryption_scope}</Typography.Text>
+              </div>
+              <div style={{ padding: "12px 14px", background: "var(--bg-canvas)", border: "1px solid var(--border)", borderRadius: 10 }}>
+                <Typography.Text strong style={{ display: "block", marginBottom: 4, fontSize: 13 }}>AI Prototype Notice</Typography.Text>
+                <Typography.Text type="secondary" style={{ fontSize: 13.5 }}>{disclosure.ai_prototype_notice}</Typography.Text>
+              </div>
+              <div style={{ padding: "12px 14px", background: "var(--bg-canvas)", border: "1px solid var(--border)", borderRadius: 10 }}>
+                <Typography.Text strong style={{ display: "block", marginBottom: 4, fontSize: 13 }}>Authority Reporting Policy</Typography.Text>
+                <Typography.Text type="secondary" style={{ fontSize: 13.5 }}>{disclosure.authority_disclosure_policy}</Typography.Text>
+              </div>
+            </div>
+
+            <div style={{ padding: "12px 14px", background: "var(--plum-soft)", borderRadius: 10, border: "1px solid var(--plum-border)" }}>
+              <Checkbox checked={consent} onChange={(e) => setConsent(e.target.checked)}>
+                I understand what is collected, what is discarded, and that my identity is never shown to other members.
+              </Checkbox>
+            </div>
+          </div>
         </Card>
       )}
 
@@ -321,10 +338,10 @@ export default function OnboardingPage() {
       </Card>
 
       <Card>
-        <Space orientation="vertical" size={12} style={{ width: "100%" }}>
+        <Space orientation="vertical" size={16} style={{ width: "100%" }}>
           <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))", gap: 12 }}>
             <div>
-              <Typography.Text strong style={{ display: "block", marginBottom: 4 }}>
+              <Typography.Text strong style={{ display: "block", marginBottom: 6 }}>
                 Preferred Language
               </Typography.Text>
               <Select
@@ -335,7 +352,7 @@ export default function OnboardingPage() {
               />
             </div>
             <div>
-              <Typography.Text strong style={{ display: "block", marginBottom: 4 }}>
+              <Typography.Text strong style={{ display: "block", marginBottom: 6 }}>
                 Region Band (Optional, Never GPS)
               </Typography.Text>
               <Select
@@ -382,7 +399,7 @@ export default function OnboardingPage() {
                   <Form layout="vertical" onFinish={submitVouch}>
                     <Alert
                       type="success"
-                      style={{ marginBottom: 12 }}
+                      style={{ marginBottom: 14 }}
                       title="Inclusive Access Route (FR-1.8)"
                       description="Women without a Fayda ID can register using a single-use vouch code issued by a vetted partner women's organization. Demo test code: EHIT-VOUCH-2026"
                     />
@@ -403,6 +420,6 @@ export default function OnboardingPage() {
           />
         </Space>
       </Card>
-    </Space>
+    </div>
   );
 }

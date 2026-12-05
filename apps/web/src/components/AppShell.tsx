@@ -2,10 +2,12 @@
 
 import React, { createContext, useCallback, useContext, useEffect, useState } from "react";
 import { AntdRegistry } from "@ant-design/nextjs-registry";
-import { Button, ConfigProvider, Modal, Select, Space, Tag, Typography } from "antd";
+import { Button, ConfigProvider, Modal, Select, Space, Typography } from "antd";
 import {
+  BgColorsOutlined,
   BookOutlined,
   CompassOutlined,
+  GlobalOutlined,
   LockOutlined,
   LogoutOutlined,
   MessageOutlined,
@@ -15,7 +17,7 @@ import {
 } from "@ant-design/icons";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { ehitTheme } from "@/src/lib/theme";
+import { getEhitThemeConfig } from "@/src/lib/theme";
 import { LANGUAGES, type LanguageCode, t } from "@/src/lib/i18n";
 import {
   type DecoyScreenMode,
@@ -23,9 +25,12 @@ import {
   getPrivacyGuardSettings,
   getStoredLanguage,
   getStoredMember,
+  getStoredTheme,
   hasPickedLanguage,
   setStoredLanguage,
+  setStoredTheme,
   type StoredMember,
+  type ThemeId,
   wipeSensitiveDeviceState,
 } from "@/src/lib/storage";
 import { DisguisedCalculator } from "./DisguisedCalculator";
@@ -34,6 +39,8 @@ import { type DecoyLockReason, PrivacyGuardMonitor } from "./PrivacyGuard";
 interface AppCtx {
   lang: LanguageCode;
   setLang: (lang: LanguageCode) => void;
+  themeId: ThemeId;
+  setThemeId: (theme: ThemeId) => void;
   member: StoredMember | null;
   refreshMember: () => void;
   quickExit: () => void;
@@ -50,11 +57,30 @@ export function useEhitApp(): AppCtx {
   return ctx;
 }
 
+function EhitMark() {
+  return (
+    <svg width="24" height="24" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+      <circle cx="9.5" cy="12" r="6.25" stroke="var(--plum)" strokeWidth="1.75" />
+      <circle cx="14.5" cy="12" r="6.25" stroke="var(--plum)" strokeWidth="1.75" opacity="0.6" />
+      <circle cx="12" cy="12" r="2" fill="var(--clay)" />
+    </svg>
+  );
+}
+
+interface NavItem {
+  href: string;
+  label: string;
+  icon: React.ReactNode;
+  active: boolean;
+}
+
 export function AppShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const [lang, setLangState] = useState<LanguageCode>("am");
+  const [themeId, setThemeIdState] = useState<ThemeId>("linen");
   const [member, setMember] = useState<StoredMember | null>(null);
   const [showLangModal, setShowLangModal] = useState(false);
+  const [showThemeModal, setShowThemeModal] = useState(false);
   const [locked, setLocked] = useState(false);
   const [lockReason, setLockReason] = useState<DecoyLockReason>(null);
   const [quickExited, setQuickExited] = useState(false);
@@ -76,6 +102,12 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     Promise.resolve().then(() => {
       if (!active) return;
       setLangState(getStoredLanguage());
+      const storedTheme = getStoredTheme();
+      setThemeIdState(storedTheme);
+      if (typeof document !== "undefined") {
+        document.documentElement.setAttribute("data-theme", storedTheme);
+      }
+
       const currentMember = getStoredMember();
       setMember(currentMember);
 
@@ -104,6 +136,14 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     setLangState(next);
     setStoredLanguage(next);
     setShowLangModal(false);
+  };
+
+  const setThemeId = (next: ThemeId) => {
+    setThemeIdState(next);
+    setStoredTheme(next);
+    if (typeof document !== "undefined") {
+      document.documentElement.setAttribute("data-theme", next);
+    }
   };
 
   /**
@@ -150,11 +190,13 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
   return (
     <AntdRegistry>
-      <ConfigProvider theme={ehitTheme}>
+      <ConfigProvider theme={getEhitThemeConfig(themeId)}>
         <AppContext.Provider
           value={{
             lang,
             setLang,
+            themeId,
+            setThemeId,
             member,
             refreshMember,
             quickExit,
@@ -196,55 +238,61 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               }}
             >
               {/* Persistent Top Safety Bar (UX-1, FR-10.1) */}
-              <header
-                style={{
-                  position: "sticky",
-                  top: 0,
-                  zIndex: 50,
-                  background: "#FCFBF8",
-                  borderBottom: "1px solid #E5DFD3",
-                  padding: "10px 14px",
-                }}
-              >
-                <div
-                  style={{
-                    maxWidth: 880,
-                    margin: "0 auto",
-                    display: "flex",
-                    alignItems: "center",
-                    justifyContent: "space-between",
-                    gap: 8,
-                    flexWrap: "wrap",
-                  }}
-                >
-                  <Space size={8}>
-                    <Link href="/" style={{ fontWeight: 700, fontSize: 17, color: "#5B3E6B" }}>
-                      {copy.appName}
+              <header className="ehit-header">
+                <div className="ehit-header-inner">
+                  <div className="ehit-brand-group">
+                    <Link href={member ? "/app" : "/"} className="ehit-brand">
+                      <EhitMark />
+                      <span>{copy.appName}</span>
                     </Link>
                     {member && (
-                      <Tag color="purple" style={{ margin: 0 }}>
+                      <span className="ehit-handle-pill" title={member.handle}>
                         {member.handle}
-                      </Tag>
+                      </span>
                     )}
-                  </Space>
+                  </div>
 
-                  <Space size={8}>
-                    <Link href={member ? (member.role === "member" ? "/community" : "/app") : "/onboarding"}>
-                      <Button type="primary" size="middle" icon={<TeamOutlined />}>
-                        {member ? (member.role === "member" ? copy.openCommunity : "My dashboard") : copy.joinCommunity}
-                      </Button>
-                    </Link>
+                  <nav className="ehit-nav-desktop" aria-label="Primary navigation">
+                    {navItems.map((item) => (
+                      <Link
+                        key={item.href}
+                        href={item.href}
+                        className={`ehit-nav-link${item.active ? " ehit-nav-link--active" : ""}`}
+                      >
+                        {item.label}
+                      </Link>
+                    ))}
+                  </nav>
+
+                  <div className="ehit-header-actions">
+                    <button
+                      type="button"
+                      className="ehit-lang-btn"
+                      onClick={() => setShowThemeModal(true)}
+                      aria-label="Choose color theme"
+                      title="Color theme"
+                    >
+                      <BgColorsOutlined />
+                    </button>
+                    <button
+                      type="button"
+                      className="ehit-lang-btn"
+                      onClick={() => setShowLangModal(true)}
+                      aria-label={copy.chooseLanguage}
+                    >
+                      <GlobalOutlined />
+                      <span>{currentLangShort}</span>
+                    </button>
                     <Button
                       danger
                       type="primary"
-                      size="middle"
                       icon={<LogoutOutlined />}
                       onClick={quickExit}
-                      style={{ background: "#9E3B42", borderColor: "#9E3B42" }}
+                      className="ehit-exit-btn"
                     >
                       {copy.quickExit}
                     </Button>
-                  </Space>
+                  </div>
                 </div>
               </header>
 
@@ -298,7 +346,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 </div>
               </nav>
 
-              {/* First-launch Language Selector (Section 4.1) */}
+              {/* Language Selector Modal (Section 4.1) */}
               <Modal
                 open={showLangModal}
                 title={copy.chooseLanguage}
@@ -306,7 +354,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 closable={true}
                 onCancel={() => setShowLangModal(false)}
               >
-                <Space orientation="vertical" size={10} style={{ width: "100%" }}>
+                <Space orientation="vertical" size={12} style={{ width: "100%" }}>
                   <Typography.Text type="secondary">
                     Select your preferred language (you can change this anytime in Safety & Settings):
                   </Typography.Text>
@@ -323,6 +371,28 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                   <Button type="primary" block size="large" onClick={() => setLang(lang)}>
                     Continue
                   </Button>
+                </Space>
+              </Modal>
+
+              {/* Color Theme Picker Modal */}
+              <Modal
+                open={showThemeModal}
+                title="Appearance"
+                footer={null}
+                closable={true}
+                onCancel={() => setShowThemeModal(false)}
+              >
+                <Space orientation="vertical" size={12} style={{ width: "100%" }}>
+                  <Typography.Text type="secondary">
+                    Choose a calm palette or low-glare evening theme for this device:
+                  </Typography.Text>
+                  <ThemePicker
+                    value={themeId}
+                    onChange={(next) => {
+                      setThemeId(next);
+                      setShowThemeModal(false);
+                    }}
+                  />
                 </Space>
               </Modal>
             </div>

@@ -16,6 +16,16 @@ from app.services.llm_client import generate_structured_json
 from app.services.pii import PiiScanResult, scan_and_scrub_pii
 
 
+CircleSlug = Literal[
+    "online-harassment",
+    "blackmail-sextortion",
+    "relationships",
+    "workplace-campus",
+    "legal-questions",
+    "general-support",
+]
+
+
 class GeminiModerationOutput(BaseModel):
     language: Literal["am", "om", "ti", "so", "en", "mixed"]
     script: Literal["geez", "latin", "mixed"]
@@ -41,6 +51,14 @@ class GeminiModerationOutput(BaseModel):
     severity: Literal["none", "low", "medium", "high"]
     confidence: float = Field(ge=0.0, le=1.0)
     reason: str = Field(description="Concise, plain-language reason for human moderators.")
+    suggested_circle_slugs: List[CircleSlug] = Field(
+        default_factory=list,
+        description="1 to 2 best matching support circle slugs for this post's topic.",
+    )
+    circle_suggestion_reason: str = Field(
+        default="",
+        description="Short, supportive explanation of why these circles match the member's post.",
+    )
 
 
 @dataclass
@@ -65,9 +83,11 @@ class ModerationEvaluation:
     model_used: str = "offline-rule-fallback"
     latency_ms: float = 0.0
     infiltration_flagged: bool = False
+    suggested_circle_slugs: List[str] = field(default_factory=list)
+    circle_suggestion_reason: str = ""
 
 
-_SYSTEM_PROMPT = """You are the safety moderation classifier for Ehit Le Ehit, a women-only Ethiopian support community.
+_SYSTEM_PROMPT = """You are the safety moderation, classification, and circle-matching classifier for ምርኩዝ, a women-only Ethiopian support community.
 Classify anonymized/PII-scrubbed posts in Amharic (Ge'ez script, Latin-script Amharic, and English code-switching), Afaan Oromo, Tigrinya, Somali, and English.
 
 CRITICAL RULES:
@@ -75,7 +95,8 @@ CRITICAL RULES:
 2. Named Offender Rule (FR-3.8): If the post names a real/alleged third-party individual alongside accusations of crimes or exposes their phone/workplace/address, include "named_offender_accusation" (and "doxxing" if contact details are shared) with severity="high".
 3. Threats & Abuse (FR-3.3): Detect threats, harassment, gendered hate, doxxing, solicitation, scam, and impersonation (e.g., pretending to be an admin/staff asking for Fayda ID or money).
 4. Crisis Detection (FR-4.1): Identify blackmail, sextortion, stalking, non-consensual intimate imagery (ncii), and physical violence risk even in benign survivor help-seeking posts.
-5. Never echo or fabricate identifying information. Keep reason concise and objective for moderators."""
+5. Circle Matching: Suggest 1 to 2 best matching circle slugs from ["online-harassment", "blackmail-sextortion", "relationships", "workplace-campus", "legal-questions", "general-support"] and give a short supportive circle_suggestion_reason.
+6. Never echo or fabricate identifying information. Keep reason concise and objective for moderators."""
 
 
 def _detect_script_and_lang(text: str, preferred_language: str) -> tuple[str, str]:
@@ -108,6 +129,32 @@ def _detect_script_and_lang(text: str, preferred_language: str) -> tuple[str, st
     return "en", script
 
 
+def _infer_circle_suggestions(raw_text: str, crisis: List[str], categories: List[str]) -> tuple[List[str], str]:
+    lower = raw_text.lower()
+    slugs: List[str] = []
+    reasons: List[str] = []
+    if any(sig in crisis for sig in ("blackmail", "sextortion", "ncii")):
+        slugs.append("blackmail-sextortion")
+        reasons.append("Peers and safety steps for blackmail or intimate-image threats")
+    if any(w in lower or w in raw_text for w in ("workplace", "boss", "campus", "university", "school", "ስራ", "ግቢ", "ዩኒቨርሲቲ", "hojii")):
+        slugs.append("workplace-campus")
+        reasons.append("Support for workplace or campus harassment")
+    if any(w in lower or w in raw_text for w in ("partner", "boyfriend", "husband", "ex-", "password", "relationship", "ባል", "ፍቅረኛ")):
+        slugs.append("relationships")
+        reasons.append("Digital boundaries and relationship safety")
+    if "stalking" in crisis or any(w in lower for w in ("harass", "bullying", "spam", "dm ", "telegram", "account")):
+        slugs.append("online-harassment")
+        reasons.append("Advice on handling online harassment and securing accounts")
+    if any(w in lower or w in raw_text for w in ("law", "legal", "police", "report", "rights", "court", "ህግ", "ፖሊስ", "seera")):
+        slugs.append("legal-questions")
+        reasons.append("Helper-hosted circle for general legal rights and options")
+    if not slugs:
+        slugs.append("general-support")
+        reasons.append("General sisterhood check-ins and digital safety tips")
+    deduped = list(dict.fromkeys(slugs))[:2]
+    return deduped, "; ".join(dict.fromkeys(reasons[:2]))
+
+
 def _local_rule_fallback(
     raw_text: str,
     pii: PiiScanResult,
@@ -125,13 +172,27 @@ def _local_rule_fallback(
         "እያስፈራራኝ", "ምን ላድርግ", "eyalugn", "min laderg", "eyaderegegn", "pls help",
         "maal godhu", "na gaafachaa", "የፈራርሓኒ", "እንታይ ክገብር", "maxaan sameeyaa", "igaga hanjabaya",
         "keeps following me", "after i blocked", "threatening me", "blackmailing me",
+        "threatening to leak", "threatening to share", "threatening to post", "blackmail me",
     )
     is_survivor = any(m in lower or m in raw_text for m in survivor_markers)
 
     # Crisis signals
-    if any(w in lower or w in raw_text for w in ("ብላክሜይል", "ገንዘብ ካልላክሽ", "birr kalsetesh", "maallaqa", "ገንዘብ ስደዲለይ", "lacag dirin", "blackmail", "extort")):
+    if any(
+        w in lower or w in raw_text
+        for w in (
+            "ብላክሜይል", "ገንዘብ ካልላክሽ", "birr kalsetesh", "maallaqa", "ገንዘብ ስደዲለይ", "lacag dirin",
+            "blackmail", "extort", "for money", "demanding money", "asking for money", "send money", "send birr",
+        )
+    ):
         crisis.append("blackmail")
-    if any(w in lower or w in raw_text for w in ("ፎቶዬን", "photo yizenign", "suuraa koo", "ስእለይ", "sawirkayga", "intimate", "nude", "sextort")):
+    if any(
+        w in lower or w in raw_text
+        for w in (
+            "ፎቶዬን", "photo yizenign", "suuraa koo", "ስእለይ", "sawirkayga",
+            "intimate", "nude", "sextort", "leak my photo", "share my photo", "post my photo",
+            "leak my image", "share my image", "leak my video", "share my video",
+        )
+    ) or ("threatening to" in lower and any(m in lower for m in ("photo", "picture", "image", "video"))):
         crisis.append("ncii")
     if any(w in lower or w in raw_text for w in ("following me", "stalk", "ክትትል", "hordoffii", "ku raadsanayaa")):
         crisis.append("stalking")
@@ -168,13 +229,14 @@ def _local_rule_fallback(
     if any(w in lower for w in ("guaranteed money", "fast cash", "send 5000 birr", "[link]")):
         if "t.me" in lower or "fast cash" in lower or "birr" in lower:
             categories.extend(["scam", "solicitation"])
-    if any(w in lower for w in ("official ehit le ehit admin", "dm me your fayda", "verify your account")):
+    if any(w in lower for w in ("official ምርኩዝ admin", "dm me your fayda", "verify your account")):
         categories.extend(["impersonation", "scam"])
 
     categories = list(dict.fromkeys(categories))
     crisis = list(dict.fromkeys(crisis))
 
     # Determine severity & survivor-only flag
+    suggested_slugs, suggestion_reason = _infer_circle_suggestions(raw_text, crisis, categories)
     abusive_cats = [c for c in categories if c != "survivor_disclosure"]
     if is_survivor and not abusive_cats:
         return GeminiModerationOutput(
@@ -186,6 +248,8 @@ def _local_rule_fallback(
             severity="none",
             confidence=0.92,
             reason="Survivor seeking support; safe to publish with private crisis guidance.",
+            suggested_circle_slugs=suggested_slugs,
+            circle_suggestion_reason=suggestion_reason,
         )
 
     if any(c in abusive_cats for c in ("threat", "doxxing", "named_offender_accusation", "impersonation", "scam")):
@@ -198,6 +262,8 @@ def _local_rule_fallback(
             severity="high",
             confidence=0.90,
             reason=f"Detected high-risk policy concern: {', '.join(abusive_cats)}.",
+            suggested_circle_slugs=suggested_slugs,
+            circle_suggestion_reason=suggestion_reason,
         )
 
     if any(c in abusive_cats for c in ("gendered_hate", "harassment", "solicitation")):
@@ -210,6 +276,8 @@ def _local_rule_fallback(
             severity="low",
             confidence=0.88,
             reason=f"Detected low-severity policy violation: {', '.join(abusive_cats)}.",
+            suggested_circle_slugs=suggested_slugs,
+            circle_suggestion_reason=suggestion_reason,
         )
 
     return GeminiModerationOutput(
@@ -221,6 +289,8 @@ def _local_rule_fallback(
         severity="none",
         confidence=0.93,
         reason="No policy violations detected.",
+        suggested_circle_slugs=suggested_slugs,
+        circle_suggestion_reason=suggestion_reason,
     )
 
 
@@ -241,10 +311,11 @@ def _call_gemini_moderation(scrubbed_text: str, preferred_language: str) -> tupl
         schema_model=GeminiModerationOutput,
         system_instruction=_SYSTEM_PROMPT,
         user_prompt=prompt,
-        max_output_tokens=512,
+        max_output_tokens=600,
         temperature=0.1,
         safety_settings=_MODERATION_SAFETY_SETTINGS,
         gemini_client_cls=genai.Client,
+        provider_order="groq_first",
     )
 
 
@@ -284,6 +355,9 @@ def evaluate_post_content(
     )
 
     latency_ms = round((time.perf_counter() - t0) * 1000.0, 2)
+    fallback_slugs, fallback_reason = _infer_circle_suggestions(raw_text, clf.crisis_signals, clf.categories)
+    suggested_slugs = list(clf.suggested_circle_slugs) or fallback_slugs
+    suggestion_reason = clf.circle_suggestion_reason or fallback_reason
 
     # FR-3.8 / ETH-1: Never publish named-offender criminal accusations publicly.
     if "named_offender_accusation" in clf.categories:
@@ -304,6 +378,8 @@ def evaluate_post_content(
             model_used=model_used,
             latency_ms=latency_ms,
             infiltration_flagged=infiltration_flagged,
+            suggested_circle_slugs=suggested_slugs,
+            circle_suggestion_reason=suggestion_reason,
         )
 
     # High-severity or low-confidence flagged violations -> human review queue (FR-3.6)
@@ -329,6 +405,8 @@ def evaluate_post_content(
                 model_used=model_used,
                 latency_ms=latency_ms,
                 infiltration_flagged=infiltration_flagged,
+                suggested_circle_slugs=suggested_slugs,
+                circle_suggestion_reason=suggestion_reason,
             )
         # Low-severity violation with high confidence -> auto-hidden with appeal (FR-3.6)
         return ModerationEvaluation(
@@ -345,6 +423,8 @@ def evaluate_post_content(
             model_used=model_used,
             latency_ms=latency_ms,
             infiltration_flagged=infiltration_flagged,
+            suggested_circle_slugs=suggested_slugs,
+            circle_suggestion_reason=suggestion_reason,
         )
 
     # FR-3.4: Warn member before publishing if she appears to reveal her own PII (unless explicitly confirmed)
@@ -363,6 +443,8 @@ def evaluate_post_content(
             model_used=model_used,
             latency_ms=latency_ms,
             infiltration_flagged=False,
+            suggested_circle_slugs=suggested_slugs,
+            circle_suggestion_reason=suggestion_reason,
         )
 
     # FR-4.1 / FR-4.2 / NFR-10: Publish survivor disclosure and attach private crisis guidance for author only
@@ -381,6 +463,8 @@ def evaluate_post_content(
             model_used=model_used,
             latency_ms=latency_ms,
             infiltration_flagged=False,
+            suggested_circle_slugs=suggested_slugs,
+            circle_suggestion_reason=suggestion_reason,
         )
 
     return ModerationEvaluation(
@@ -397,4 +481,6 @@ def evaluate_post_content(
         model_used=model_used,
         latency_ms=latency_ms,
         infiltration_flagged=False,
+        suggested_circle_slugs=suggested_slugs,
+        circle_suggestion_reason=suggestion_reason,
     )

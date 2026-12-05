@@ -3,6 +3,8 @@
 import type { EnrolledFaceTemplate } from "./faceVision";
 import type { LanguageCode } from "./i18n";
 
+export type ThemeId = "linen" | "sage" | "clay" | "evening";
+
 export interface StoredMember {
   id: string;
   handle: string;
@@ -28,6 +30,7 @@ const KEYS = {
   member: "ehit_session_member",
   language: "ehit_language",
   languagePicked: "ehit_language_picked",
+  theme: "ehit_theme",
   disguisedMode: "ehit_disguised_mode",
   disguisePin: "ehit_disguise_pin",
   discreetNotifications: "ehit_discreet_notifications",
@@ -102,6 +105,15 @@ export function hasPickedLanguage(): boolean {
 export function setStoredLanguage(lang: LanguageCode): void {
   safeSet(KEYS.language, lang);
   safeSet(KEYS.languagePicked, "1");
+}
+
+export function getStoredTheme(): ThemeId {
+  const val = safeGet(KEYS.theme) as ThemeId | null;
+  return val && ["linen", "sage", "clay", "evening"].includes(val) ? val : "linen";
+}
+
+export function setStoredTheme(themeId: ThemeId): void {
+  safeSet(KEYS.theme, themeId);
 }
 
 export function getDisguisedConfig(): { enabled: boolean; pin: string } {

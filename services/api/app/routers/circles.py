@@ -17,6 +17,7 @@ from app.db.models import (
     Member,
     ModerationRecord,
     Post,
+    PollVote,
     PostReaction,
     PostReport,
     ReferralService,
@@ -25,10 +26,14 @@ from app.db.models import (
 from app.db.session import get_db
 from app.schemas.circles import (
     AppealRequest,
+    CircleMatchRequest,
+    CircleMatchResponse,
     CircleOut,
+    CircleSuggestionOut,
     PostCreateRequest,
     PostOut,
     PostSubmitResponse,
+    PollVoteRequest,
     PrivateCrisisGuidance,
     ReactRequest,
     ReportRequest,
@@ -66,7 +71,31 @@ def _reaction_counts(db: Session, post_id: str) -> dict[str, int]:
     return {reaction: int(cnt) for reaction, cnt in rows}
 
 
-def _to_post_out(db: Session, post: Post) -> PostOut:
+def _to_post_out(db: Session, post: Post, viewer_id: str | None = None) -> PostOut:
+    poll_options = post.poll_options or []
+    poll_counts = [0] * len(poll_options)
+    my_vote = None
+    if post.kind == "poll":
+        vote_rows = db.execute(
+            select(PollVote.option_index, func.count(PollVote.id))
+            .where(PollVote.post_id == post.id)
+            .group_by(PollVote.option_index)
+        ).all()
+        for option_index, count in vote_rows:
+            if 0 <= option_index < len(poll_counts):
+                poll_counts[option_index] = int(count)
+        if viewer_id:
+            own_vote = db.scalar(
+                select(PollVote).where(PollVote.post_id == post.id, PollVote.member_id == viewer_id)
+            )
+            my_vote = own_vote.option_index if own_vote else None
+    reply_count = int(db.scalar(
+        select(func.count(Post.id)).where(
+            Post.parent_post_id == post.id,
+            Post.status == "published",
+            or_(Post.expires_at.is_(None), Post.expires_at > datetime.now(timezone.utc)),
+        )
+    ) or 0)
     return PostOut(
         id=post.id,
         circle_id=post.circle_id,
@@ -74,6 +103,11 @@ def _to_post_out(db: Session, post: Post) -> PostOut:
         author_handle=post.author_handle,
         author_helper_role=post.author_helper_role,
         body=post.body,
+        kind=post.kind,
+        poll_options=poll_options,
+        poll_vote_counts=poll_counts,
+        my_poll_vote=my_vote,
+        reply_count=reply_count,
         language=post.language,
         status=post.status,
         expires_at=post.expires_at.isoformat() if post.expires_at else None,
@@ -132,6 +166,43 @@ def _build_private_crisis_guidance(
     )
 
 
+def _build_circle_suggestions(
+    db: Session,
+    *,
+    member_id: str,
+    slugs: List[str],
+    language: str,
+    reason: str,
+    exclude_circle_id: str | None = None,
+) -> List[CircleSuggestionOut]:
+    if not slugs:
+        return []
+    lang = language if language in ("am", "om", "ti", "so", "en") else "en"
+    circles = db.scalars(select(Circle).where(Circle.slug.in_(slugs))).all()
+    by_slug = {c.slug: c for c in circles}
+    joined_ids = set(
+        db.scalars(select(CircleMembership.circle_id).where(CircleMembership.member_id == member_id)).all()
+    )
+    ordered: List[CircleSuggestionOut] = []
+    for slug in slugs:
+        c = by_slug.get(slug)
+        if not c or (exclude_circle_id and c.id == exclude_circle_id):
+            continue
+        ordered.append(
+            CircleSuggestionOut(
+                id=c.id,
+                slug=c.slug,
+                topic=c.topic,
+                title=c.titles.get(lang) or c.titles.get("en", c.slug),
+                description=c.descriptions.get(lang) or c.descriptions.get("en", ""),
+                is_helper_hosted=c.is_helper_hosted,
+                is_joined=c.id in joined_ids,
+                reason=reason,
+            )
+        )
+    return ordered
+
+
 @router.get("/circles", response_model=List[CircleOut])
 def list_circles(
     member: Member = Depends(get_current_member),
@@ -165,6 +236,45 @@ def list_circles(
             )
         )
     return result
+
+
+@router.post("/circles/match", response_model=CircleMatchResponse)
+def match_circles_endpoint(
+    payload: CircleMatchRequest,
+    member: Member = Depends(get_current_member),
+    db: Session = Depends(get_db),
+) -> CircleMatchResponse:
+    """Analyze member situation (Groq-first with failover) and suggest matching circles + safe steps."""
+    posting_limiter.check(f"match:{member.id}")
+    lang = payload.language or member.preferred_language
+    pii = scan_and_scrub_pii(payload.situation)
+    eval_result = evaluate_post_content(
+        payload.situation,
+        preferred_language=lang,
+        confirm_self_pii=True,
+    )
+    suggested = _build_circle_suggestions(
+        db,
+        member_id=member.id,
+        slugs=eval_result.suggested_circle_slugs,
+        language=lang,
+        reason=eval_result.circle_suggestion_reason,
+    )
+    crisis_guidance = _build_private_crisis_guidance(
+        db,
+        signals=eval_result.crisis_signals or ["rights_and_privacy"],
+        language=lang,
+    )
+    return CircleMatchResponse(
+        language=eval_result.language,
+        categories=eval_result.categories,
+        crisis_signals=eval_result.crisis_signals,
+        severity=eval_result.severity,
+        model_used=eval_result.model_used,
+        suggested_circles=suggested,
+        safe_suggestions=crisis_guidance.safe_steps[:4],
+        pii_warnings=pii.self_identifying_warnings,
+    )
 
 
 @router.post("/circles/{circle_id}/join", status_code=status.HTTP_200_OK)
@@ -219,7 +329,7 @@ def list_circle_posts(
         )
         .order_by(Post.created_at.desc())
     ).all()
-    return [_to_post_out(db, p) for p in posts]
+    return [_to_post_out(db, p, member.id) for p in posts]
 
 
 @router.get("/circles/my-posts", response_model=List[PostOut])
@@ -232,7 +342,7 @@ def list_my_posts(
     posts = db.scalars(
         select(Post).where(Post.author_id == member.id).order_by(Post.created_at.desc())
     ).all()
-    return [_to_post_out(db, p) for p in posts]
+    return [_to_post_out(db, p, member.id) for p in posts]
 
 
 @router.post("/circles/{circle_id}/posts", response_model=PostSubmitResponse)
@@ -271,6 +381,17 @@ def create_circle_post(
         parent = db.get(Post, payload.parent_post_id)
         if not parent or parent.circle_id != circle_id or parent.status != "published":
             raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Parent post not found.")
+        if payload.kind != "discussion" or payload.poll_options:
+            raise HTTPException(status_code=400, detail="Replies must be text messages.")
+
+    poll_options = [option.strip() for option in payload.poll_options]
+    if payload.kind == "poll":
+        if not 2 <= len(poll_options) <= 5 or any(not option or len(option) > 80 for option in poll_options):
+            raise HTTPException(status_code=400, detail="Polls need 2 to 5 choices, each 1 to 80 characters.")
+        if len({option.casefold() for option in poll_options}) != len(poll_options):
+            raise HTTPException(status_code=400, detail="Poll choices must be different.")
+    elif poll_options:
+        raise HTTPException(status_code=400, detail="Only polls can have choices.")
 
     created_at = member.created_at
     if created_at.tzinfo is None:
@@ -286,8 +407,9 @@ def create_circle_post(
         or 0
     )
 
+    analysis_text = payload.body + ("\n" + "\n".join(poll_options) if poll_options else "")
     eval_result = evaluate_post_content(
-        payload.body,
+        analysis_text,
         preferred_language=member.preferred_language,
         confirm_self_pii=payload.confirm_self_pii,
         account_age_hours=account_age_hours,
@@ -312,6 +434,7 @@ def create_circle_post(
 
     if eval_result.action == "warn_self_pii":
         redacted_preview = scan_and_scrub_pii(payload.body).redacted_text
+        redacted_poll_options = [scan_and_scrub_pii(option).redacted_text for option in poll_options]
         db.commit()
         return PostSubmitResponse(
             action=eval_result.action,
@@ -319,6 +442,7 @@ def create_circle_post(
             reason=eval_result.reason,
             self_pii_warnings=eval_result.self_pii_warnings,
             redacted_preview=redacted_preview,
+            redacted_poll_options=redacted_poll_options,
             post=None,
             private_crisis_guidance=crisis_guidance,
         )
@@ -358,6 +482,8 @@ def create_circle_post(
         author_handle=member.handle,
         author_helper_role=member.helper_role,
         body=payload.body,
+        kind=payload.kind,
+        poll_options=poll_options if payload.kind == "poll" else None,
         language=eval_result.language,
         status=eval_result.post_status,
         expires_at=expires_at,
@@ -394,14 +520,72 @@ def create_circle_post(
     db.commit()
     db.refresh(post)
 
+    suggested = _build_circle_suggestions(
+        db,
+        member_id=member.id,
+        slugs=eval_result.suggested_circle_slugs,
+        language=eval_result.language if eval_result.language in ("am", "om", "ti", "so", "en") else member.preferred_language,
+        reason=eval_result.circle_suggestion_reason,
+        exclude_circle_id=circle_id,
+    )
+
     return PostSubmitResponse(
         action=eval_result.action,
         post_status=eval_result.post_status,
         reason=eval_result.reason,
         self_pii_warnings=eval_result.self_pii_warnings,
-        post=_to_post_out(db, post),
+        post=_to_post_out(db, post, member.id),
         private_crisis_guidance=crisis_guidance,
+        suggested_circles=suggested,
     )
+
+
+def _member_poll(db: Session, post_id: str, member_id: str) -> Post:
+    post = db.get(Post, post_id)
+    if not post or post.kind != "poll" or post.status != "published":
+        raise HTTPException(status_code=404, detail="Poll not found.")
+    if post.expires_at and post.expires_at.replace(tzinfo=post.expires_at.tzinfo or timezone.utc) <= datetime.now(timezone.utc):
+        raise HTTPException(status_code=404, detail="Poll not found.")
+    membership = db.scalar(select(CircleMembership).where(
+        CircleMembership.circle_id == post.circle_id,
+        CircleMembership.member_id == member_id,
+    ))
+    if not membership:
+        raise HTTPException(status_code=403, detail="Join this circle to vote.")
+    return post
+
+
+@router.post("/posts/{post_id}/vote", response_model=PostOut)
+def vote_in_poll(
+    post_id: str,
+    payload: PollVoteRequest,
+    member: Member = Depends(get_current_member),
+    db: Session = Depends(get_db),
+) -> PostOut:
+    post = _member_poll(db, post_id, member.id)
+    if payload.option_index >= len(post.poll_options or []):
+        raise HTTPException(status_code=400, detail="Invalid poll choice.")
+    vote = db.scalar(select(PollVote).where(PollVote.post_id == post_id, PollVote.member_id == member.id))
+    if vote:
+        vote.option_index = payload.option_index
+    else:
+        db.add(PollVote(post_id=post_id, member_id=member.id, option_index=payload.option_index))
+    db.commit()
+    return _to_post_out(db, post, member.id)
+
+
+@router.delete("/posts/{post_id}/vote", response_model=PostOut)
+def remove_poll_vote(
+    post_id: str,
+    member: Member = Depends(get_current_member),
+    db: Session = Depends(get_db),
+) -> PostOut:
+    post = _member_poll(db, post_id, member.id)
+    vote = db.scalar(select(PollVote).where(PollVote.post_id == post_id, PollVote.member_id == member.id))
+    if vote:
+        db.delete(vote)
+        db.commit()
+    return _to_post_out(db, post, member.id)
 
 
 @router.post("/posts/{post_id}/react", status_code=status.HTTP_200_OK)

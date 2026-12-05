@@ -19,8 +19,8 @@ interface GuidanceItem {
 
 const FIRST_STEPS = [
   "If someone is harassing or blackmailing you online, pause before replying and keep a private copy of the message.",
-  "Keep the original message or screenshot in a private place before blocking or reporting an account.",
-  "Do not pay a blackmailer or send additional intimate content. Secure your accounts and contact a trusted person or service.",
+  "Save screenshots showing usernames, links, and dates before blocking or reporting an account.",
+  "Do not pay a blackmailer or send additional intimate content. Secure your accounts with 2FA and seek advice.",
 ];
 
 export default function AwarenessPage() {
@@ -38,53 +38,69 @@ export default function AwarenessPage() {
         }
       })
       .catch(() => {
-        if (active) setError("Detailed guidance is unavailable right now. The first steps below are still available.");
+        if (active) setError("Topic guides are unavailable offline. First safe steps remain shown below.");
       });
     return () => { active = false; };
   }, [lang]);
 
   return (
-    <Space orientation="vertical" size={16} style={{ width: "100%" }}>
-      <Card>
-        <Space orientation="vertical" size={10} style={{ width: "100%" }}>
-          <Typography.Title level={3} style={{ margin: 0 }}><BookOutlined /> Online Safety Guide</Typography.Title>
-          <Typography.Text>
-            Learn what to do before sharing, how to preserve evidence, and where to find human support. You can read this without joining a circle.
+    <div className="ehit-stack">
+      <div className="ehit-page-head">
+        <div style={{ display: "grid", gap: 6 }}>
+          <span className="ehit-eyebrow" style={{ color: "var(--sage)" }}>Public safety reference</span>
+          <h1 className="ehit-display ehit-display--page">
+            <BookOutlined style={{ marginRight: 8, fontSize: 24, color: "var(--sage)" }} />
+            Online Safety Guide
+          </h1>
+          <Typography.Text type="secondary">
+            Practical actions before sharing, preserving evidence, and protecting accounts.
           </Typography.Text>
-          <Space wrap>
-            <Link href="/resources"><Button icon={<PhoneOutlined />}>Support resources</Button></Link>
-            {member && <Link href="/evidence"><Button icon={<LockOutlined />}>Private evidence timeline</Button></Link>}
-          </Space>
+        </div>
+        <Space wrap size={8}>
+          <Link href="/resources"><Button icon={<PhoneOutlined />}>Support resources</Button></Link>
+          {member && <Link href="/evidence"><Button icon={<LockOutlined />}>Evidence timeline</Button></Link>}
         </Space>
-      </Card>
+      </div>
 
-      <Card title="First safe steps">
-        <Space orientation="vertical" size={10} style={{ width: "100%" }}>
-          {FIRST_STEPS.map((step, index) => <Typography.Text key={step}>{index + 1}. {step}</Typography.Text>)}
-        </Space>
-      </Card>
+      <section className="ehit-surface" style={{ display: "grid", gap: 10 }}>
+        <h2 className="ehit-display ehit-display--section">First safe steps</h2>
+        <div className="ehit-ledger">
+          {FIRST_STEPS.map((step, index) => (
+            <div key={step} className="ehit-ledger-row">
+              <span className="ehit-ledger-num">0{index + 1}</span>
+              <Typography.Text style={{ fontSize: 15, lineHeight: 1.6 }}>{step}</Typography.Text>
+            </div>
+          ))}
+        </div>
+      </section>
 
-      <Alert
-        type="info"
-        showIcon
-        title="Before posting in the community"
-        description="A name, phone number, username, workplace, address, or link may identify you or someone else. Share a redacted account in a circle; keep the original only as private evidence. Another person can still capture a screenshot or photo."
-      />
       {error && <Alert type="warning" showIcon title={error} />}
+
       {guides.map((guide) => (
-        <Card key={guide.id} title={guide.title}>
-          <Space orientation="vertical" size={9} style={{ width: "100%" }}>
-            <Tag>{guide.topic}</Tag>
-            {guide.points.map((point, index) => <Typography.Text key={`${guide.id}-${index}`}>{index + 1}. {point}</Typography.Text>)}
-            <Typography.Text type="secondary" style={{ fontSize: 12 }}>
-              Guidance version {guide.version}; review record: {guide.reviewed_by}; dated {guide.last_verified_at}. Confirm service details before relying on them.
+        <Card
+          key={guide.id}
+          title={<span style={{ fontFamily: "var(--font-display)", fontSize: 20, fontWeight: 500 }}>{guide.title}</span>}
+          extra={<Tag color="purple" style={{ margin: 0 }}>{guide.topic}</Tag>}
+        >
+          <div style={{ display: "grid", gap: 12 }}>
+            <div className="ehit-ledger">
+              {guide.points.map((point, index) => (
+                <div key={`${guide.id}-${index}`} className="ehit-ledger-row">
+                  <span className="ehit-ledger-num">0{index + 1}</span>
+                  <Typography.Text style={{ fontSize: 14.5, lineHeight: 1.6 }}>{point}</Typography.Text>
+                </div>
+              ))}
+            </div>
+            <Typography.Text type="secondary" style={{ fontSize: 12, borderTop: "1px solid var(--border)", paddingTop: 10 }}>
+              v{guide.version} · Reviewed by {guide.reviewed_by} · {guide.last_verified_at}
             </Typography.Text>
-          </Space>
+          </div>
         </Card>
       ))}
-      <Typography.Text type="secondary">
-        This is general information. A qualified support service can help you review your options.
+
+      <Typography.Text type="secondary" style={{ fontSize: 13 }}>
+        General information only — a qualified support service can help review your options.
       </Typography.Text>
-    </Space>
+    </div>
   );
 }
