@@ -46,7 +46,7 @@ export default function OnboardingPage() {
           encryption_scope: "Circle posts are server-moderated; companion chat stays on device.",
           ai_prototype_notice: "Hackathon prototype calls backend Gemini after stripping identifiers.",
           authority_disclosure_policy:
-            "Ehit Le Ehit never automatically forwards data to police; you control external reporting.",
+            "ምርኩዝ never automatically forwards data to police; you control external reporting.",
           sandbox_mode: true,
         });
       });

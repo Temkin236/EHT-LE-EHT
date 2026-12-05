@@ -27,7 +27,7 @@ export default function HomePage() {
               A safer place to face online harassment
             </h1>
             <p className="ehit-lead">
-              Ehit Le Ehit helps women learn safer online steps, reach support contacts, and talk in private topic circles under an anonymous handle.
+              ምርኩዝ helps women learn safer online steps, reach support contacts, and talk in private topic circles under an anonymous handle.
             </p>
             <Space wrap size={10} style={{ marginTop: 4 }}>
               <Link href="/onboarding">

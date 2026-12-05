@@ -24,7 +24,7 @@ const notoEthiopic = Noto_Sans_Ethiopic({
 });
 
 export const metadata: Metadata = {
-  title: "Ehit Le Ehit",
+  title: "ምርኩዝ",
   description: "Privacy-first women-only online support space and multilingual safety tools.",
 };
 

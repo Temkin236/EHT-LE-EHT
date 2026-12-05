@@ -87,7 +87,7 @@ class ModerationEvaluation:
     circle_suggestion_reason: str = ""
 
 
-_SYSTEM_PROMPT = """You are the safety moderation, classification, and circle-matching classifier for Ehit Le Ehit, a women-only Ethiopian support community.
+_SYSTEM_PROMPT = """You are the safety moderation, classification, and circle-matching classifier for ምርኩዝ, a women-only Ethiopian support community.
 Classify anonymized/PII-scrubbed posts in Amharic (Ge'ez script, Latin-script Amharic, and English code-switching), Afaan Oromo, Tigrinya, Somali, and English.
 
 CRITICAL RULES:
@@ -229,7 +229,7 @@ def _local_rule_fallback(
     if any(w in lower for w in ("guaranteed money", "fast cash", "send 5000 birr", "[link]")):
         if "t.me" in lower or "fast cash" in lower or "birr" in lower:
             categories.extend(["scam", "solicitation"])
-    if any(w in lower for w in ("official ehit le ehit admin", "dm me your fayda", "verify your account")):
+    if any(w in lower for w in ("official ምርኩዝ admin", "dm me your fayda", "verify your account")):
         categories.extend(["impersonation", "scam"])
 
     categories = list(dict.fromkeys(categories))

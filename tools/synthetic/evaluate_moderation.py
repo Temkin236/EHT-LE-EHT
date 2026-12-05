@@ -15,7 +15,7 @@ from app.services.moderation import evaluate_post_content  # noqa: E402
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(description="Evaluate Ehit Le Ehit moderation pipeline.")
+    parser = argparse.ArgumentParser(description="Evaluate ምርኩዝ moderation pipeline.")
     parser.add_argument(
         "--dataset",
         type=Path,
