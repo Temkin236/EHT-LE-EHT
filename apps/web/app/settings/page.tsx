@@ -1,0 +1,210 @@
+"use client";
+
+import React, { useEffect, useState } from "react";
+import { Alert, Button, Card, Divider, Input, Modal, Select, Space, Switch, Typography, message } from "antd";
+import { DeleteOutlined, DownloadOutlined, LockOutlined, SettingOutlined } from "@ant-design/icons";
+import { apiFetch } from "@/src/lib/api";
+import { useEhitApp } from "@/src/components/AppShell";
+import { PrivacyGuardEnrollment } from "@/src/components/PrivacyGuard";
+import { LANGUAGES, type LanguageCode } from "@/src/lib/i18n";
+import {
+  clearFaceTemplate,
+  getDiscreetNotifications,
+  getDisguisedConfig,
+  getPrivacyGuardSettings,
+  savePrivacyGuardSettings,
+  setDiscreetNotifications,
+  setDisguisedConfig,
+  wipeSensitiveDeviceState,
+} from "@/src/lib/storage";
+
+export default function SettingsPage() {
+  const { lang, setLang, member, refreshMember, lockToDecoy } = useEhitApp();
+  const [disguised, setDisguised] = useState(false);
+  const [pin, setPin] = useState("2468");
+  const [discreetNotif, setDiscreetNotif] = useState(true);
+  const [pgEnabled, setPgEnabled] = useState(false);
+  const [pgDecoy, setPgDecoy] = useState<"calculator" | "notes">("calculator");
+  const [pgLowFps, setPgLowFps] = useState(false);
+  const [confirmDeleteOpen, setConfirmDeleteOpen] = useState(false);
+  const [msgApi, contextHolder] = message.useMessage();
+
+  useEffect(() => {
+    let active = true;
+    Promise.resolve().then(() => {
+      if (!active) return;
+      const d = getDisguisedConfig();
+      setDisguised(d.enabled);
+      setPin(d.pin);
+      setDiscreetNotif(getDiscreetNotifications());
+      const pg = getPrivacyGuardSettings();
+      setPgEnabled(pg.enabled);
+      setPgDecoy(pg.decoy);
+      setPgLowFps(pg.lowFps);
+    });
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const saveDisguise = (nextEnabled: boolean, nextPin: string) => {
+    setDisguised(nextEnabled);
+    setPin(nextPin);
+    setDisguisedConfig(nextEnabled, nextPin);
+    refreshMember();
+    msgApi.success("Disguised mode preferences updated.");
+  };
+
+  const exportData = async () => {
+    try {
+      const data = await apiFetch("/auth/me/export", { auth: true });
+      const blob = new Blob([JSON.stringify(data, null, 2)], { type: "application/json" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = "ehit-le-ehit-export.json";
+      a.click();
+      URL.revokeObjectURL(url);
+    } catch (err) {
+      msgApi.error(err instanceof Error ? err.message : "Export failed.");
+    }
+  };
+
+  const deleteAccount = async () => {
+    try {
+      await apiFetch("/auth/me", { method: "DELETE", auth: true });
+      wipeSensitiveDeviceState(true);
+      clearFaceTemplate();
+      refreshMember();
+      setConfirmDeleteOpen(false);
+      msgApi.success("Your account and all associated posts were permanently deleted.");
+    } catch (err) {
+      msgApi.error(err instanceof Error ? err.message : "Delete failed.");
+    }
+  };
+
+  return (
+    <Space orientation="vertical" size={16} style={{ width: "100%" }}>
+      {contextHolder}
+      <Typography.Title level={3} style={{ margin: 0 }}>
+        <SettingOutlined /> Safety, Privacy & Device Controls
+      </Typography.Title>
+
+      <Card title="Interface Language">
+        <Select
+          value={lang}
+          onChange={(v) => setLang(v as LanguageCode)}
+          style={{ width: "100%", maxWidth: 320 }}
+          options={LANGUAGES.map((l) => ({ value: l.code, label: `${l.nativeLabel} (${l.label})` }))}
+        />
+      </Card>
+
+      <Card title={<><LockOutlined /> Disguised Mode & PIN Lock (FR-10.2, UX-4)</>}>
+        <Space orientation="vertical" size={12} style={{ width: "100%" }}>
+          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+            <Typography.Text>Open as Neutral Calculator</Typography.Text>
+            <Switch checked={disguised} onChange={(checked) => saveDisguise(checked, pin)} />
+          </div>
+          <Space wrap>
+            <Input.Password
+              value={pin}
+              onChange={(e) => setPin(e.target.value)}
+              placeholder="Secret unlock PIN (e.g. 2468)"
+              style={{ width: 220 }}
+            />
+            <Button onClick={() => saveDisguise(disguised, pin)}>Save PIN</Button>
+            <Button onClick={lockToDecoy}>Test Lock Screen Now</Button>
+          </Space>
+          <Divider style={{ margin: "8px 0" }} />
+          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+            <Typography.Text>Discreet notifications (show no content or app name — FR-10.3)</Typography.Text>
+            <Switch
+              checked={discreetNotif}
+              onChange={(checked) => {
+                setDiscreetNotif(checked);
+                setDiscreetNotifications(checked);
+              }}
+            />
+          </div>
+        </Space>
+      </Card>
+
+      <Card title="Privacy Guard — On-Device Screen Protection (Section 15)">
+        <Space orientation="vertical" size={12} style={{ width: "100%" }}>
+          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+            <Typography.Text>Enable Privacy Guard (Opt-In, Off by Default)</Typography.Text>
+            <Switch
+              checked={pgEnabled}
+              onChange={(checked) => {
+                setPgEnabled(checked);
+                savePrivacyGuardSettings({ enabled: checked });
+                refreshMember();
+              }}
+            />
+          </div>
+          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+            <Typography.Text>Battery-saver low frame rate (PG-9)</Typography.Text>
+            <Switch
+              checked={pgLowFps}
+              onChange={(checked) => {
+                setPgLowFps(checked);
+                savePrivacyGuardSettings({ lowFps: checked });
+                refreshMember();
+              }}
+            />
+          </div>
+          <div>
+            <Typography.Text style={{ display: "block", marginBottom: 4 }}>Decoy Screen (PG-4)</Typography.Text>
+            <Select
+              value={pgDecoy}
+              onChange={(val) => {
+                setPgDecoy(val);
+                savePrivacyGuardSettings({ decoy: val });
+                refreshMember();
+              }}
+              style={{ width: 220 }}
+              options={[
+                { value: "calculator", label: "Standard Calculator" },
+                { value: "notes", label: "Quick Grocery Notes" },
+              ]}
+            />
+          </div>
+          <PrivacyGuardEnrollment onEnrolled={() => refreshMember()} />
+        </Space>
+      </Card>
+
+      {member && (
+        <Card title="Your Data & Account Deletion (FR-1.5, PR-3)">
+          <Space orientation="vertical" size={12} style={{ width: "100%" }}>
+            <Alert
+              type="warning"
+              title="Permanent Deletion"
+              description="Deleting your account removes your handle, posts, reactions, consultations, and device companion history."
+            />
+            <Space wrap>
+              <Button icon={<DownloadOutlined />} onClick={exportData}>
+                Export My Data (JSON)
+              </Button>
+              <Button danger icon={<DeleteOutlined />} onClick={() => setConfirmDeleteOpen(true)}>
+                Delete My Account & Content
+              </Button>
+            </Space>
+          </Space>
+        </Card>
+      )}
+
+      <Modal
+        open={confirmDeleteOpen}
+        title="Delete Account Permanently?"
+        okText="Delete Everything"
+        okButtonProps={{ danger: true }}
+        onOk={deleteAccount}
+        onCancel={() => setConfirmDeleteOpen(false)}
+      >
+        <Typography.Text>
+          This action cannot be undone. All your posts and consultations will be permanently deleted.
+        </Typography.Text>
+      </Modal>
+    </Space>
+  );
+}

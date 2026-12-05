@@ -1,0 +1,15 @@
+FROM python:3.14-slim
+
+WORKDIR /app
+
+COPY services/api/requirements.txt /app/services/api/requirements.txt
+RUN pip install --no-cache-dir -r /app/services/api/requirements.txt
+
+COPY data /app/data
+COPY services/api /app/services/api
+
+WORKDIR /app/services/api
+EXPOSE 8000
+
+CMD ["sh", "-c", "alembic upgrade head && python -m app.db.seed_demo && uvicorn app.main:app --host 0.0.0.0 --port 8000"]
+

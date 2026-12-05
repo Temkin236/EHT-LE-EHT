@@ -1,0 +1,88 @@
+[
+  {
+    "id": "ref-ewla-7711",
+    "name": "Ethiopian Women Lawyers Association (EWLA)",
+    "category": "legal_aid",
+    "phone": "7711",
+    "languages": ["am", "om", "ti", "so", "en"],
+    "availability": "Business hours / hotline referral",
+    "last_verified_at": "2026-12-01",
+    "verification_note": "Hackathon reference hotline from SRS Section 2.6; confirm active hours before production launch.",
+    "descriptions": {
+      "en": "Free legal aid, counseling, and rights guidance for women facing harassment, blackmail, or violence.",
+      "am": "ጥቃት፣ ዛቻ ወይም የዲጂታል ማስፈራሪያ ለገጠማቸው ሴቶች ነጻ የህግ ምክር እና ድጋፍ።",
+      "om": "Dubartoota miidhaa, doorsisa ykn saaxilamuu dijitaalaa mudataniif gorsa seeraa bilisaa fi deeggarsa.",
+      "ti": "ንዝኾነ ጥቕዓት ወይ ምፍርራሕ ዘጋጠመን ደቂ ኣንስትዮ ነጻ ናይ ሕጊ ምኽርን ደገፍን።",
+      "so": "Talo sharci oo bilaash ah iyo taageero loo fidiyo haweenka la kulma hanjabaad ama tacaddi."
+    }
+  },
+  {
+    "id": "ref-police-991",
+    "name": "Ethiopian Police Emergency",
+    "category": "emergency",
+    "phone": "991",
+    "languages": ["am", "om", "ti", "so", "en"],
+    "availability": "24/7 Emergency",
+    "last_verified_at": "2026-12-01",
+    "verification_note": "Hackathon reference hotline from SRS Section 2.6; confirm regional dispatch before production launch.",
+    "descriptions": {
+      "en": "Immediate emergency police response if you are in physical danger or immediate threat.",
+      "am": "አስቸኳይ የአካል አደጋ ወይም ቀጥተኛ ስጋት ሲኖር ፈጣን የፖሊስ እርዳታ።",
+      "om": "Yoo balaan qaamaa ykn sodaan hatattamaa jiraate deeggarsa poolisii ariifachiisaa.",
+      "ti": "ህጹጽ ኣካላዊ ሓደጋ እንተሃልዩ ቅልጡፍ ሓገዝ ፖሊስ።",
+      "so": "Gargaar booliis oo degdeg ah haddii aad ku jirto khatar jireed oo degdeg ah."
+    }
+  },
+  {
+    "id": "ref-elida-9043",
+    "name": "EliDA Support Line",
+    "category": "psychosocial",
+    "phone": "9043",
+    "languages": ["am", "om", "en"],
+    "availability": "Support line",
+    "last_verified_at": "2026-12-01",
+    "verification_note": "Hackathon reference hotline from SRS Section 2.6; confirm active schedule before production launch.",
+    "descriptions": {
+      "en": "Confidential emotional support and referral guidance for women experiencing abuse or distress.",
+      "am": "ጭንቀት ወይም ጥቃት ለገጠማቸው ሴቶች ሚስጥራዊ የስነ-ልቦና ምክር እና የአገልግሎት አቅጣጫ።",
+      "om": "Dubartoota miidhaa ykn dhiphina mudataniif gorsa xinsammuu iccitii fi qajeelfama.",
+      "ti": "ንዝተሸገራ ደቂ ኣንስትዮ ምስጢራዊ ስነ-ልቦናዊ ደገፍን መምርሕን።",
+      "so": "Taageero nafsi ah oo qarsoodi ah iyo hagitaan adeegyo loo fidiyo haweenka."
+    }
+  },
+  {
+    "id": "ref-msi-8844",
+    "name": "MSI Ethiopia Reproductive & Care Helpline",
+    "category": "medical_psychosocial",
+    "phone": "8844",
+    "languages": ["am", "om", "ti", "so", "en"],
+    "availability": "Helpline",
+    "last_verified_at": "2026-12-01",
+    "verification_note": "Hackathon reference hotline from SRS Section 2.6; confirm active schedule before production launch.",
+    "descriptions": {
+      "en": "Confidential health information, medical care referrals, and safe support.",
+      "am": "ሚስጥራዊ የጤና መረጃ፣ የህክምና አገልግሎት አቅጣጫ እና ደህንነቱ የተጠበቀ ድጋፍ።",
+      "om": "Odeeffannoo fayyaa iccitii, qajeelfama yaalaa fi deeggarsa nageenya qabu.",
+      "ti": "ምስጢራዊ ሓበሬታ ጥዕናን መወከሲ ሕክምናን።",
+      "so": "Macluumaad caafimaad oo qarsoodi ah iyo u gudbin daryeel caafimaad."
+    }
+  },
+  {
+    "id": "ref-antitrafficking-8797",
+    "name": "Anti-Trafficking & Exploitation Hotline",
+    "category": "shelter_ngo",
+    "phone": "8797",
+    "languages": ["am", "om", "ti", "so", "en"],
+    "availability": "Helpline",
+    "last_verified_at": "2026-12-01",
+    "verification_note": "Hackathon reference hotline from SRS Section 2.6; confirm active schedule before production launch.",
+    "descriptions": {
+      "en": "Support for coercion, online exploitation, forced labor, or unsafe movement threats.",
+      "am": "ማስገደድ፣ የኦንላይን ብዝበዛ ወይም ህገወጥ ዝውውር ስጋት ሲያጋጥም የሚደረግ ድጋፍ።",
+      "om": "Yoo dirqisiisuu, saamicha toora interneetii ykn sodaan jiraate deeggarsa.",
+      "ti": "ንግዳድን ዘይሕጋዊ ምዝውዋርን ብዝበዛን ዝምልከት ደገፍ።",
+      "so": "Taageero ka dhan ah khasabka, ka faa'iidaysiga internetka, iyo khatarta tahriibinta."
+    }
+  }
+]
+

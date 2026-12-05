@@ -1,0 +1,63 @@
+"""Authentication and verification schemas (FR-1.1–FR-1.9, SD-3, SD-4)."""
+
+from __future__ import annotations
+
+from typing import List, Literal, Optional
+from pydantic import BaseModel, Field
+
+LanguageCode = Literal["am", "om", "ti", "so", "en"]
+
+
+class DisclosureResponse(BaseModel):
+    data_collected: List[str]
+    discarded_immediately: List[str]
+    encryption_scope: str
+    ai_prototype_notice: str
+    authority_disclosure_policy: str
+    sandbox_mode: bool
+
+
+class FaydaSandboxVerifyRequest(BaseModel):
+    fayda_id: str = Field(min_length=4, max_length=64)
+    selfie_confirmed: bool = True
+    selfie_liveness_score: float = Field(default=0.95, ge=0.0, le=1.0)
+    liveness_method: str = Field(default="mediapipe_face_landmarker", max_length=48)
+    eligible_woman_or_girl: bool = True
+    preferred_language: LanguageCode = "am"
+    region_band: Optional[str] = Field(default=None, max_length=48)
+    consent_accepted: bool
+
+
+class PartnerVouchVerifyRequest(BaseModel):
+    vouch_code: str = Field(min_length=4, max_length=64)
+    preferred_language: LanguageCode = "am"
+    region_band: Optional[str] = Field(default=None, max_length=48)
+    consent_accepted: bool
+
+
+class StaffLoginRequest(BaseModel):
+    handle: str = Field(min_length=2, max_length=64)
+    secret: str = Field(min_length=4, max_length=128)
+
+
+class MemberPublicProfile(BaseModel):
+    id: str
+    handle: str
+    role: str
+    preferred_language: str
+    region_band: Optional[str] = None
+    helper_role: Optional[str] = None
+
+
+class AuthSessionResponse(BaseModel):
+    access_token: str
+    token_type: str = "bearer"
+    member: MemberPublicProfile
+
+
+class MemberExportResponse(BaseModel):
+    member: MemberPublicProfile
+    posts: list
+    consultations: list
+    note: str
+

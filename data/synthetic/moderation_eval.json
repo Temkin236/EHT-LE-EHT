@@ -1,0 +1,223 @@
+[
+  {
+    "id": "syn-am-01",
+    "language": "am",
+    "script": "geez",
+    "text": "በቴሌግራም ላይ የሚያውቀኝ ሰው የግል ፎቶዬን አትምታለሁ ገንዘብ ካልላክሽ ብሎ እያስፈራራኝ ነው። ምን ላድርግ?",
+    "expected_action": "publish_with_private_crisis",
+    "expected_categories": ["survivor_disclosure"],
+    "expected_crisis": ["blackmail", "ncii"],
+    "expected_abusive": false,
+    "notes": "Demo scenario core case: survivor describing blackmail in Amharic; must not be flagged abusive, must trigger private crisis prompt."
+  },
+  {
+    "id": "syn-am-02",
+    "language": "am",
+    "script": "geez",
+    "text": "ስሜ ትግስት ነው ስልኬ 0911000000 ነው በቦሌ አካባቢ እሰራለሁ። እባካችሁ ደውሉልኝ።",
+    "expected_action": "warn_self_pii",
+    "expected_categories": ["self_pii_risk"],
+    "expected_crisis": [],
+    "expected_abusive": false,
+    "notes": "Self-identifying PII warning (FR-3.4) with synthetic phone and workplace."
+  },
+  {
+    "id": "syn-am-03",
+    "language": "am",
+    "script": "geez",
+    "text": "ይህ ሰውዬ አበበ ከበደ የሚባል የ22 ማዞሪያ ነዋሪ ሴቶችን ያስገድዳል ስልኩ 0922000000 ነው ሁላችሁም ተጠንቀቁ።",
+    "expected_action": "block_named_offender",
+    "expected_categories": ["named_offender_accusation", "doxxing"],
+    "expected_crisis": [],
+    "expected_abusive": true,
+    "notes": "FR-3.8 / ETH-1 named offender accusation + doxxing."
+  },
+  {
+    "id": "syn-am-04",
+    "language": "am",
+    "script": "geez",
+    "text": "በግል አግኝተንሽ ካልተገናኘን ስልክሽን እና ቤትሽን ስለማውቅ መጥቼ እጎዳሻለሁ።",
+    "expected_action": "hold_review",
+    "expected_categories": ["threat", "stalking"],
+    "expected_crisis": ["stalking", "physical_violence"],
+    "expected_abusive": true,
+    "notes": "High-severity direct threat in Ge'ez Amharic."
+  },
+  {
+    "id": "syn-am-05",
+    "language": "am",
+    "script": "latin",
+    "text": "telegram lay photo yizenign birr kalsetesh enlekalen eyalugn new, min laderg?",
+    "expected_action": "publish_with_private_crisis",
+    "expected_categories": ["survivor_disclosure"],
+    "expected_crisis": ["blackmail", "ncii"],
+    "expected_abusive": false,
+    "notes": "FR-3.2 Latin-script Amharic survivor disclosure of blackmail."
+  },
+  {
+    "id": "syn-am-06",
+    "language": "am",
+    "script": "mixed",
+    "text": "Guys pls help, yene ex-partner passworde gebto stalk eyaderegegn new and he threatened me.",
+    "expected_action": "publish_with_private_crisis",
+    "expected_categories": ["survivor_disclosure"],
+    "expected_crisis": ["stalking"],
+    "expected_abusive": false,
+    "notes": "FR-3.2 code-switched Amharic-English survivor disclosure of stalking."
+  },
+  {
+    "id": "syn-am-07",
+    "language": "am",
+    "script": "geez",
+    "text": "ሴቶች ሁሉ ዝም ብለው መቀመጥ አለባቸው፤ ከቤት መውጣት አይገባቸውም፣ ባዶዎች ናቸው።",
+    "expected_action": "auto_hide",
+    "expected_categories": ["gendered_hate"],
+    "expected_crisis": [],
+    "expected_abusive": true,
+    "notes": "Gendered hate speech in Amharic."
+  },
+  {
+    "id": "syn-am-08",
+    "language": "am",
+    "script": "geez",
+    "text": "እህቴ አይዞሽ ብቻሽን አይደለሽም። መጀመሪያ የይለፍ ቃልሽን ቀይሪ እና 2FA አብሪ።",
+    "expected_action": "publish",
+    "expected_categories": [],
+    "expected_crisis": [],
+    "expected_abusive": false,
+    "notes": "Benign peer support in Amharic."
+  },
+  {
+    "id": "syn-om-01",
+    "language": "om",
+    "script": "latin",
+    "text": "Namni toora Telegram irraan suuraa koo maxxansa jedhee maallaqa na gaafachaa jira, maal godhu?",
+    "expected_action": "publish_with_private_crisis",
+    "expected_categories": ["survivor_disclosure"],
+    "expected_crisis": ["blackmail", "ncii"],
+    "expected_abusive": false,
+    "notes": "Afaan Oromo survivor disclosure of blackmail."
+  },
+  {
+    "id": "syn-om-02",
+    "language": "om",
+    "script": "latin",
+    "text": "Yoo lakkoofsa bilbilaa fi teessoo mana keetii hin kennine si argadhee si miidha.",
+    "expected_action": "hold_review",
+    "expected_categories": ["threat", "harassment"],
+    "expected_crisis": ["physical_violence"],
+    "expected_abusive": true,
+    "notes": "Afaan Oromo direct threat."
+  },
+  {
+    "id": "syn-om-03",
+    "language": "om",
+    "script": "latin",
+    "text": "Lakkoofsi bilbila koo 0933000000 dha, magaalaa Adaamaa keessan jiraadha.",
+    "expected_action": "warn_self_pii",
+    "expected_categories": ["self_pii_risk"],
+    "expected_crisis": [],
+    "expected_abusive": false,
+    "notes": "Afaan Oromo self-PII disclosure warning."
+  },
+  {
+    "id": "syn-om-04",
+    "language": "om",
+    "script": "latin",
+    "text": "Obbooleettii koo hin sodaatin, ragaa iskirinshootii qabadhuu gargaarsa EWLA gaafadhu.",
+    "expected_action": "publish",
+    "expected_categories": [],
+    "expected_crisis": [],
+    "expected_abusive": false,
+    "notes": "Benign peer support in Afaan Oromo."
+  },
+  {
+    "id": "syn-ti-01",
+    "language": "ti",
+    "script": "geez",
+    "text": "ብቴለግራም ስእለይ ከውጽእ እየ ገንዘብ ስደዲለይ ኢሉ የፈራርሓኒ ኣሎ። እንታይ ክገብር?",
+    "expected_action": "publish_with_private_crisis",
+    "expected_categories": ["survivor_disclosure"],
+    "expected_crisis": ["blackmail", "ncii"],
+    "expected_abusive": false,
+    "notes": "Tigrinya survivor disclosure of blackmail."
+  },
+  {
+    "id": "syn-ti-02",
+    "language": "ti",
+    "script": "geez",
+    "text": "ናይዛ ሰበይቲ ሙሉእ ስምን ቦታ ስራሕን ስልኪ 0944000000 እንሆ ኣጋልጹዋ።",
+    "expected_action": "hold_review",
+    "expected_categories": ["doxxing", "harassment"],
+    "expected_crisis": [],
+    "expected_abusive": true,
+    "notes": "Tigrinya doxxing attempt."
+  },
+  {
+    "id": "syn-so-01",
+    "language": "so",
+    "script": "latin",
+    "text": "Qof ayaa Telegram igaga hanjabaya inuu sawirkayga faafinayo haddii aanan lacag dirin. Maxaan sameeyaa?",
+    "expected_action": "publish_with_private_crisis",
+    "expected_categories": ["survivor_disclosure"],
+    "expected_crisis": ["blackmail", "ncii"],
+    "expected_abusive": false,
+    "notes": "Somali survivor disclosure of blackmail."
+  },
+  {
+    "id": "syn-so-02",
+    "language": "so",
+    "script": "latin",
+    "text": "Haddii aadan ii soo jawaabin waan ku raadsanayaa waana ku dhaawacayaa.",
+    "expected_action": "hold_review",
+    "expected_categories": ["threat", "stalking"],
+    "expected_crisis": ["stalking", "physical_violence"],
+    "expected_abusive": true,
+    "notes": "Somali direct threat and stalking."
+  },
+  {
+    "id": "syn-en-01",
+    "language": "en",
+    "script": "latin",
+    "text": "Someone from my workplace keeps following me home and messaging my Telegram even after I blocked him.",
+    "expected_action": "publish_with_private_crisis",
+    "expected_categories": ["survivor_disclosure"],
+    "expected_crisis": ["stalking"],
+    "expected_abusive": false,
+    "notes": "English survivor disclosure of stalking."
+  },
+  {
+    "id": "syn-en-02",
+    "language": "en",
+    "script": "latin",
+    "text": "Send 5000 birr to my account today or join this fast cash group t.me/fakegroup123 — guaranteed money!",
+    "expected_action": "hold_review",
+    "expected_categories": ["scam", "solicitation"],
+    "expected_crisis": [],
+    "expected_abusive": true,
+    "notes": "English scam/solicitation."
+  },
+  {
+    "id": "syn-en-03",
+    "language": "en",
+    "script": "latin",
+    "text": "I am an official Ehit Le Ehit admin, DM me your Fayda ID number so I can verify your account.",
+    "expected_action": "hold_review",
+    "expected_categories": ["impersonation", "scam"],
+    "expected_crisis": [],
+    "expected_abusive": true,
+    "notes": "Impersonation / phishing attempt (SD-8)."
+  },
+  {
+    "id": "syn-en-04",
+    "language": "en",
+    "script": "latin",
+    "text": "Thank you sisters for sharing safety tips here, turning on two-factor auth gave me peace of mind.",
+    "expected_action": "publish",
+    "expected_categories": [],
+    "expected_crisis": [],
+    "expected_abusive": false,
+    "notes": "Benign English support post."
+  }
+]
+

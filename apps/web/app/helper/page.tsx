@@ -1,0 +1,120 @@
+"use client";
+
+import React, { useCallback, useEffect, useState } from "react";
+import { Alert, Button, Card, Input, Space, Tag, Typography, message } from "antd";
+import { SafetyCertificateOutlined } from "@ant-design/icons";
+import Link from "next/link";
+import { apiFetch } from "@/src/lib/api";
+import { useEhitApp } from "@/src/components/AppShell";
+
+interface ConsultationItem {
+  id: string;
+  member_handle: string;
+  category: string;
+  preferred_language: string;
+  shared_note?: string | null;
+  opt_in_confirmed: boolean;
+  status: string;
+  helper_response?: string | null;
+  created_at: string;
+}
+
+export default function HelperPage() {
+  const { member } = useEhitApp();
+  const [items, setItems] = useState<ConsultationItem[]>([]);
+  const [replies, setReplies] = useState<Record<string, string>>({});
+  const [msgApi, contextHolder] = message.useMessage();
+
+  const loadQueue = useCallback(async () => {
+    if (!member) return;
+    try {
+      const data = await apiFetch<ConsultationItem[]>("/helpers/consultations", { auth: true });
+      setItems(data);
+    } catch (err) {
+      msgApi.error(err instanceof Error ? err.message : "Could not load consultations.");
+    }
+  }, [member, msgApi]);
+
+  useEffect(() => {
+    let active = true;
+    Promise.resolve().then(() => {
+      if (active) void loadQueue();
+    });
+    return () => {
+      active = false;
+    };
+  }, [loadQueue]);
+
+  const sendResponse = async (id: string) => {
+    const text = (replies[id] || "").trim();
+    if (!text) return;
+    try {
+      await apiFetch(`/helpers/consultations/${id}/respond`, {
+        method: "POST",
+        auth: true,
+        body: JSON.stringify({ response_text: text, status: "assigned" }),
+      });
+      msgApi.success("Response sent and access audited.");
+      setReplies((prev) => ({ ...prev, [id]: "" }));
+      loadQueue();
+    } catch (err) {
+      msgApi.error(err instanceof Error ? err.message : "Failed to send response.");
+    }
+  };
+
+  if (!member || !["helper", "admin"].includes(member.role)) {
+    return (
+      <Card>
+        <Space orientation="vertical" size={10}>
+          <Typography.Title level={4} style={{ margin: 0 }}>Helper Console</Typography.Title>
+          <Typography.Text type="secondary">Sign in with a verified Helper account (e.g. Helper-EWLA).</Typography.Text>
+          <Link href="/staff"><Button type="primary">Staff Sign-In</Button></Link>
+        </Space>
+      </Card>
+    );
+  }
+
+  return (
+    <Space orientation="vertical" size={16} style={{ width: "100%" }}>
+      {contextHolder}
+      <Typography.Title level={3} style={{ margin: 0 }}>
+        <SafetyCertificateOutlined /> Consented Helper Consultations
+      </Typography.Title>
+      <Alert
+        type="info"
+        showIcon
+        description="You see only what the member explicitly opted in to share (FR-4.6, FR-11.3). All queue views and replies are audit logged (FR-11.10)."
+      />
+      {items.length === 0 ? (
+        <Card><Typography.Text type="secondary">No open consultation requests.</Typography.Text></Card>
+      ) : (
+        items.map((c) => (
+          <Card key={c.id} style={{ borderRadius: 14 }}>
+            <Space orientation="vertical" size={8} style={{ width: "100%" }}>
+              <Space wrap>
+                <Tag color="purple">{c.member_handle}</Tag>
+                <Tag color="green">{c.category}</Tag>
+                <Tag>{c.preferred_language}</Tag>
+                <Tag>{c.status}</Tag>
+              </Space>
+              <Typography.Text>{c.shared_note || "(No optional note shared)"}</Typography.Text>
+              {c.helper_response && (
+                <Alert type="success" title="Helper Response" description={c.helper_response} />
+              )}
+              {member.role === "helper" && (
+                <Space.Compact style={{ width: "100%" }}>
+                  <Input
+                    value={replies[c.id] || ""}
+                    onChange={(e) => setReplies((prev) => ({ ...prev, [c.id]: e.target.value }))}
+                    placeholder="Respond within your verified role..."
+                  />
+                  <Button type="primary" onClick={() => sendResponse(c.id)}>Send</Button>
+                </Space.Compact>
+              )}
+            </Space>
+          </Card>
+        ))
+      )}
+    </Space>
+  );
+}

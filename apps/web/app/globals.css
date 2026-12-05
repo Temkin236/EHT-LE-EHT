@@ -1,0 +1,35 @@
+:root {
+  --background: #F7F5F0;
+  --surface: #FCFBF8;
+  --foreground: #232126;
+}
+
+html {
+  height: 100%;
+}
+
+html,
+body {
+  max-width: 100vw;
+  overflow-x: hidden;
+  background: var(--background);
+  color: var(--foreground);
+}
+
+body {
+  min-height: 100%;
+  font-family: var(--font-geist-sans), "Noto Sans Ethiopic", "Nyala", "Abyssinica SIL", system-ui, -apple-system, sans-serif;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+* {
+  box-sizing: border-box;
+  padding: 0;
+  margin: 0;
+}
+
+a {
+  color: inherit;
+  text-decoration: none;
+}

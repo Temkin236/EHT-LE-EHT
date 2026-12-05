@@ -1,0 +1,156 @@
+[
+  {
+    "id": "guide-blackmail-v1",
+    "slug": "blackmail-sextortion-safe-steps",
+    "topic": "blackmail",
+    "version": "1.0.0",
+    "reviewed_by": "Partner Counselor & Legal Review Draft (Pre-Launch)",
+    "last_verified_at": "2026-12-01",
+    "titles": {
+      "en": "Safe Steps for Digital Blackmail & Sextortion",
+      "am": "የዲጂታል ማስፈራሪያ (ብላክሜይል) ሲያጋጥም የሚወሰዱ ደህንነታቸው የተጠበቀ እርምጃዎች",
+      "om": "Tarkaanfiiwwan Nageenyaa Doorsisa Dijitaalaaf (Blackmail)",
+      "ti": "ኣብ ዲጂታላዊ ምፍርራሕ ዝውሰዱ ውሑሳት ስጉምትታት",
+      "so": "Tallaabooyinka Badbaadada ee Hanjaabadda Dhijitaalka ah"
+    },
+    "body": {
+      "en": [
+        "Do not pay money or send additional photos or videos. Paying rarely stops blackmail and often leads to repeated demands.",
+        "Preserve evidence safely: take screenshots showing usernames, profile links, phone numbers, dates, and exact threat messages before blocking.",
+        "Secure your accounts immediately: change passwords, turn on two-step verification on Telegram, Facebook, TikTok, and email, and remove unknown active sessions.",
+        "Reach out to a trusted person or contact EWLA (7711) for confidential legal guidance or EliDA (9043) for emotional support. If you are in immediate physical danger, call 991.",
+        "Limitation: This guidance is informational only and does not replace professional legal, medical, or emergency help."
+      ],
+      "am": [
+        "ገንዘብ አይክፈሉ ወይም ተጨማሪ ፎቶ እና ቪዲዮ አይላኩ። ክፍያ ማስፈራሪያውን አያቆመውም።",
+        "ማስረጃ በጥንቃቄ ያስቀምጡ፦ ከማገድዎ በፊት የተጠቃሚ ስም፣ ሊንክ፣ ስልክ ቁጥር፣ ቀን እና የዛቻ መልዕክቶችን ስክሪንሾት ያንሱ።",
+        "አካውንትዎን ወዲያውኑ ይጠብቁ፦ የቴሌግራም፣ ፌስቡክ፣ ቲክቶክ እና ኢሜይል የይለፍ ቃል ይቀይሩ እና ባለሁለት ደረጃ ማረጋገጫ (2FA) ያብሩ፤ የማያውቁትን Active Session ያውጡ።",
+        "ሚስጥራዊ የህግ ምክር ለማግኘት EWLA (7711) ወይም ለስነ-ልቦና ድጋፍ EliDA (9043) ይደውሉ። ቀጥተኛ የአካል አደጋ ካለ 991 ይደውሉ።",
+        "ማሳሰቢያ፦ ይህ መረጃ ለግንዛቤ ብቻ ነው፤ የህግ ወይም የህክምና ባለሙያ ምክርን አይተካም።"
+      ],
+      "om": [
+        "Maallaqa hin kaffalinaa, suuraa ykn viidiyoo dabalataas hin erginaa. Kaffaluun doorsisa hin dhaabu.",
+        "Ragaa qabadhaa: osoo hin cufin dura maqaa fayyadamaa, linkii, lakkoofsa bilbilaa, guyyaa fi ergaa doorsisaa iskirinshootii kaasaa.",
+        "Akkaawuntii keessan eegaa: jecha iccitii Telegram, Facebook, TikTok fi email jijjiiraa, mirkaneessa tarkaanfii lamaa (2FA) banaa.",
+        "Gorsa seeraa bilisaaf EWLA (7711) ykn deeggarsa xinsammuuf EliDA (9043) bilbilaa. Yoo balaan qaamaa ariifachiisaan jiraate 991 bilbilaa.",
+        "Hubachiisa: Qajeelfamni kun odeeffannoo qofaaf; gorsa ogeessa seeraa ykn yaalaa hin bakka bu'u."
+      ]
+    },
+    "referral_ids": ["ref-ewla-7711", "ref-elida-9043", "ref-police-991"]
+  },
+  {
+    "id": "guide-stalking-v1",
+    "slug": "cyberstalking-and-account-security",
+    "topic": "stalking",
+    "version": "1.0.0",
+    "reviewed_by": "Partner Counselor & Legal Review Draft (Pre-Launch)",
+    "last_verified_at": "2026-12-01",
+    "titles": {
+      "en": "Securing Devices & Accounts Against Cyberstalking",
+      "am": "የሳይበር ክትትል (Cyberstalking) ሲያጋጥም ስልክና አካውንትን መጠበቅ",
+      "om": "Hordoffii Toora Interneetii (Cyberstalking) Irraa Akkaawuntii Eeguu",
+      "ti": "ካብ ሳይበር ምክትታል ኣካውንት ምክልኻል",
+      "so": "Ka Ilaalinta Aaladaha iyo Akoonnada Daba-galka Dhijitaalka ah"
+    },
+    "body": {
+      "en": [
+        "Check active logged-in devices in Telegram (Settings -> Devices), Google Account, and social apps, and terminate unfamiliar sessions.",
+        "Hide your phone number and last-seen status in messaging apps, and disable live location sharing or shared family albums.",
+        "If someone shares your phone PIN, change it if safe to do so, or use Quick Exit and Disguised Mode inside Ehit Le Ehit.",
+        "Keep a timestamped log of repeated contact attempts or threats, and consult EWLA (7711) or a verified human helper for next steps.",
+        "Limitation: This guidance is informational only and does not replace legal, medical, or emergency assistance."
+      ],
+      "am": [
+        "በቴሌግራም (Settings -> Devices)፣ ጎግል እና ሌሎች አካውንቶች ላይ የገቡ የማያውቋቸውን ስልኮች ወዲያውኑ ያስወጡ።",
+        "በመልዕክት መተግበሪያዎች ስልክ ቁጥርዎን ይደብቁ (Hide phone number) እና የቀጥታ አካባቢ ማጋራትን (Location sharing) ያጥፉ።",
+        "ስልክዎን የሚጋራ ሰው ካለ ከተቻለ PIN ይቀይሩ ወይም በእህት ለእህት ውስጥ ያለውን ፈጣን መውጫ (Quick Exit) እና የተደበቀ ሁነታ (Disguised Mode) ይጠቀሙ።",
+        "የተደጋጋሚ ክትትል መረጃዎችን ቀንና ሰዓት ጋር ይመዝግቡ እና EWLA (7711) ወይም የተረጋገጠ ረዳት ያማክሩ።",
+        "ማሳሰቢያ፦ ይህ መረጃ ለግንዛቤ ብቻ ነው።"
+      ],
+      "om": [
+        "Telegram (Settings -> Devices) fi Google keessatti meeshaalee hin beekamne keessaa baasaa.",
+        "Lakkoofsa bilbilaa fi bakka jirtan (location) appii ergaa keessatti dhoksaa.",
+        "Yoo namni biraa bilbila keessan fayyadama ta'e Quick Exit fi haala dhokataa (Disguised Mode) fayyadamaa.",
+        "Yaalii quunnamtii irra deddeebi'ame guyyaa fi sa'aatii waliin galmeessaa, EWLA (7711) mariisisaa.",
+        "Hubachiisa: Kun odeeffannoo qofaaf malee gorsa seeraa ogeessaa miti."
+      ]
+    },
+    "referral_ids": ["ref-ewla-7711", "ref-elida-9043", "ref-police-991"]
+  },
+  {
+    "id": "guide-ncii-v1",
+    "slug": "ncii-response-and-takedown",
+    "topic": "ncii",
+    "version": "1.0.0",
+    "reviewed_by": "Partner Counselor & Legal Review Draft (Pre-Launch)",
+    "last_verified_at": "2026-12-01",
+    "titles": {
+      "en": "Responding to Non-Consensual Intimate Content Sharing",
+      "am": "ያለፈቃድ የሚሰራጩ የግል ምስሎች/ቪዲዮዎች ሲያጋጥሙ",
+      "om": "Yoo Suuraan Ykn Viidiyoon Dhuunfaa Hayyama Malee Tamsa'e",
+      "ti": "ብዘይ ፍቓድ ዝዝርጋሕ ውልቃዊ ምስሊ/ቪድዮ ምላሽ",
+      "so": "Wax Ka Qabashada Wadaagista Sawirrada Khaaska ah ee Ogolaansho La'aan"
+    },
+    "body": {
+      "en": [
+        "You are not at fault. Non-consensual sharing of intimate content is abuse, not your shame.",
+        "Copy the exact link (URL), group/channel name, and account handle where the content appeared, then report the post on that platform using its non-consensual imagery option.",
+        "Do not upload intimate images to public circles; if you need human support, request a private consultation with a verified legal helper or contact EWLA (7711).",
+        "If coercion or trafficking threats are involved, you can also reach 8797 or EliDA (9043) for support.",
+        "Limitation: This guidance is informational only and does not replace legal, medical, or emergency assistance."
+      ],
+      "am": [
+        "ጥፋቱ የእርስዎ አይደለም። ያለፈቃድ የግል ምስል ማሰራጨት ጥቃት እንጂ የእርስዎ ሃፍረት አይደለም።",
+        "ምስሉ የወጣበትን ትክክለኛ ሊንክ (URL)፣ የቻናል/ግሩፕ ስም እና የተጠቃሚ ስም ይያዙ እና በዚያው መድረክ ላይ ሪፖርት ያድርጉ።",
+        "የግል ምስሎችን በግልጽ መወያያ ክበቦች ውስጥ አያጋሩ። ሚስጥራዊ ድጋፍ ከፈለጉ የተረጋገጠ ረዳት ይጠይቁ ወይም EWLA (7711) ይደውሉ።",
+        "ማስገደድ ወይም ብዝበዛ ካለ 8797 ወይም EliDA (9043) ማግኘት ይችላሉ።",
+        "ማሳሰቢያ፦ ይህ መረጃ ለግንዛቤ ብቻ ነው።"
+      ],
+      "om": [
+        "Balleessaan kan keessan miti. Suuraa dhuunfaa hayyama malee tamsaasuun miidhaa dha.",
+        "Linkii (URL) sirrii fi maqaa chaanaalii/garee galmeeffadhaa, achumaan gabaasaa (report godhaa).",
+        "Suuraa dhuunfaa gareewwan hawaasaa keessatti hin maxxansinaa; gargaarsa dhuunfaaf gargaaraa mirkanaa'e gaafadhaa ykn EWLA (7711) bilbilaa.",
+        "Yoo doorsisni saamichaa jiraate 8797 ykn EliDA (9043) quunnamaa.",
+        "Hubachiisa: Odeeffannoo qofaaf; bakka ogeessa seeraa ykn yaalaa hin bu'u."
+      ]
+    },
+    "referral_ids": ["ref-ewla-7711", "ref-antitrafficking-8797", "ref-elida-9043"]
+  },
+  {
+    "id": "guide-rights-limits-v1",
+    "slug": "community-privacy-and-legal-limits",
+    "topic": "rights_and_privacy",
+    "version": "1.0.0",
+    "reviewed_by": "Partner Counselor & Legal Review Draft (Pre-Launch)",
+    "last_verified_at": "2026-12-01",
+    "titles": {
+      "en": "Your Privacy, Community Rules, and Companion Limits",
+      "am": "የግላዊነት ጥበቃ፣ የማህበረሰብ ህጎች እና የAI ረዳት ወሰን",
+      "om": "Iccitii Keessan, Seera Hawaasaa fi Daangaa Gargaaraa AI",
+      "ti": "ውሕስነት ምስጢርን ደረት ሓገዝ AIን",
+      "so": "Asturnaantaada, Xeerarka Bulshada iyo Xadka Kaaliyaha AI"
+    },
+    "body": {
+      "en": [
+        "Never share your real name, phone number, school, workplace, or an alleged offender's full name in public circles. Naming individuals with accusations is blocked to protect everyone from retaliation and defamation risks.",
+        "Circle posts are moderated server-side after removing identifying details, while AI Companion chats remain on your device by default.",
+        "Ehit Le Ehit is not a police reporting channel and does not automatically forward anything to authorities; you decide what to share and who to contact.",
+        "Limitation: AI Companion responses summarize partner-reviewed safety information only and do not constitute legal, medical, or emergency advice."
+      ],
+      "am": [
+        "በመወያያ ክበቦች ውስጥ እውነተኛ ስምዎን፣ ስልክ ቁጥርዎን፣ ትምህርት ቤትዎን፣ የስራ ቦታዎን ወይም የሌላ ሰውን ሙሉ ስም ከክስ ጋር አይጻፉ።",
+        "የክበብ ጽሁፎች መለያ መረጃ ከተጸዳ በኋላ በሰርቨር ይገመገማሉ፤ የAI አጋር ውይይት ግን በስልክዎ ላይ ብቻ ይቀመጣል።",
+        "እህት ለእህት ወደ ፖሊስ በራሱ ሪፖርት አይልክም፤ ምን እና ለማን እንደሚያጋሩ የሚወስኑት እርስዎ ነዎት።",
+        "ማሳሰቢያ፦ የAI አጋር መልሶች የህግ፣ የህክምና ወይም የአስቸኳይ ጊዜ ምክር አይደሉም።"
+      ],
+      "om": [
+        "Gareewwan keessatti maqaa dhugaa, lakkoofsa bilbilaa, bakka hojii ykn maqaa nama himatamuu hin barreessinaa.",
+        "Ergaawwan garee erga mallattoo eenyummaa irraa qulqullaa'anii booda madaalamu; haasaan AI Companion garuu meeshaa keessan qofa irra taa'a.",
+        "Ehit Le Ehit ofumaan poolisiitti hin gabaasu; eenyuuf akka qooddan isinumaatu murteessa.",
+        "Hubachiisa: Deebiin AI Companion odeeffannoo qofaaf malee gorsa seeraa ykn yaalaa miti."
+      ]
+    },
+    "referral_ids": ["ref-ewla-7711", "ref-msi-8844", "ref-police-991"]
+  }
+]
+

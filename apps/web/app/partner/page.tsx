@@ -1,0 +1,116 @@
+"use client";
+
+import React, { useCallback, useEffect, useState } from "react";
+import { Alert, Button, Card, Progress, Space, Statistic, Tag, Typography, message } from "antd";
+import { BarChartOutlined } from "@ant-design/icons";
+import Link from "next/link";
+import { apiFetch } from "@/src/lib/api";
+import { useEhitApp } from "@/src/components/AppShell";
+
+interface TrendCell {
+  event_date: string;
+  abuse_type: string;
+  language: string;
+  region_band: string;
+  event_count: number;
+  distinct_members: number;
+}
+
+interface TrendsResponse {
+  min_group_size: number;
+  suppressed_cells: number;
+  cells: TrendCell[];
+}
+
+export default function PartnerDashboardPage() {
+  const { member } = useEhitApp();
+  const [trends, setTrends] = useState<TrendsResponse | null>(null);
+  const [msgApi, contextHolder] = message.useMessage();
+
+  const loadTrends = useCallback(async () => {
+    if (!member) return;
+    try {
+      const data = await apiFetch<TrendsResponse>("/analytics/trends", { auth: true });
+      setTrends(data);
+    } catch (err) {
+      msgApi.error(err instanceof Error ? err.message : "Could not load partner analytics.");
+    }
+  }, [member, msgApi]);
+
+  useEffect(() => {
+    let active = true;
+    Promise.resolve().then(() => {
+      if (active) void loadTrends();
+    });
+    return () => {
+      active = false;
+    };
+  }, [loadTrends]);
+
+  if (!member || !["partner_analyst", "admin"].includes(member.role)) {
+    return (
+      <Card>
+        <Space orientation="vertical" size={10}>
+          <Typography.Title level={4} style={{ margin: 0 }}>Partner Anonymized Dashboard</Typography.Title>
+          <Typography.Text type="secondary">Sign in as a Partner Analyst (e.g. Partner-UNW) to view aggregated trends.</Typography.Text>
+          <Link href="/staff"><Button type="primary">Staff Sign-In</Button></Link>
+        </Space>
+      </Card>
+    );
+  }
+
+  const maxEvents = Math.max(1, ...(trends?.cells.map((c) => c.event_count) || [1]));
+
+  return (
+    <Space orientation="vertical" size={16} style={{ width: "100%" }}>
+      {contextHolder}
+      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 8 }}>
+        <Typography.Title level={3} style={{ margin: 0 }}>
+          <BarChartOutlined /> Partner Anonymized Insights
+        </Typography.Title>
+        <Tag color="purple">K-Anonymity Minimum: {trends?.min_group_size ?? 10} members</Tag>
+      </div>
+
+      <Alert
+        type="info"
+        showIcon
+        title="Privacy Guarantee (FR-8.1–8.3, FR-11.8)"
+        description="This dashboard exposes aggregated counts by abuse type, language, and region band only. Cells with fewer than 10 distinct members are suppressed, and handles or posts are never shown."
+      />
+
+      {trends && (
+        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(180px, 1fr))", gap: 12 }}>
+          <Card><Statistic title="Published Trend Cells" value={trends.cells.length} /></Card>
+          <Card><Statistic title="Suppressed Small Cells (<10)" value={trends.suppressed_cells} /></Card>
+          <Card>
+            <Statistic
+              title="Total Aggregated Events"
+              value={trends.cells.reduce((acc, c) => acc + c.event_count, 0)}
+            />
+          </Card>
+        </div>
+      )}
+
+      <Card title="Trend Breakdown (Abuse Type · Language · Region Band)">
+        <Space orientation="vertical" size={14} style={{ width: "100%" }}>
+          {trends?.cells.map((cell, idx) => (
+            <div key={idx}>
+              <div style={{ display: "flex", justifyContent: "space-between", marginBottom: 4, flexWrap: "wrap", gap: 6 }}>
+                <Space wrap>
+                  <Tag color="purple">{cell.abuse_type}</Tag>
+                  <Tag>{cell.language}</Tag>
+                  <Tag color="green">{cell.region_band}</Tag>
+                  <Typography.Text type="secondary" style={{ fontSize: 12 }}>{cell.event_date}</Typography.Text>
+                </Space>
+                <Typography.Text strong>
+                  {cell.event_count} events ({cell.distinct_members} members)
+                </Typography.Text>
+              </div>
+              <Progress percent={Math.round((cell.event_count / maxEvents) * 100)} showInfo={false} strokeColor="#5B3E6B" />
+            </div>
+          ))}
+        </Space>
+      </Card>
+    </Space>
+  );
+}
