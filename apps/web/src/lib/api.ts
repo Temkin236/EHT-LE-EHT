@@ -2,7 +2,12 @@
 
 import { getStoredToken } from "./storage";
 
-export const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000";
+const envApiUrl = process.env.NEXT_PUBLIC_API_URL?.trim();
+const envApiPort = process.env.NEXT_PUBLIC_API_PORT?.trim() || "8000";
+
+export const API_BASE_URL = (
+  envApiUrl || `http://localhost:${envApiPort}`
+).replace(/\/+$/, "");
 
 export class ApiError extends Error {
   status: number;
