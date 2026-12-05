@@ -1,10 +1,10 @@
 "use client";
 
 import React, { useCallback, useEffect, useState } from "react";
-import { Alert, Button, Card, Space, Tag, Typography, message } from "antd";
-import { PlusOutlined, SafetyCertificateOutlined, TeamOutlined } from "@ant-design/icons";
+import { Alert, Button, Card, Space, Spin, Tag, Typography, message } from "antd";
+import { PlusOutlined, ReloadOutlined, SafetyCertificateOutlined, TeamOutlined } from "@ant-design/icons";
 import Link from "next/link";
-import { apiFetch } from "@/src/lib/api";
+import { apiFetch, getErrorMessage } from "@/src/lib/api";
 import { useEhitApp } from "@/src/components/AppShell";
 
 interface CircleItem {
@@ -22,16 +22,21 @@ export default function CirclesPage() {
   const { lang, member } = useEhitApp();
   const [circles, setCircles] = useState<CircleItem[]>([]);
   const [loading, setLoading] = useState(false);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [joiningId, setJoiningId] = useState<string | null>(null);
   const [msgApi, contextHolder] = message.useMessage();
 
   const loadCircles = useCallback(async () => {
     if (!member) return;
     setLoading(true);
+    setLoadError(null);
     try {
       const data = await apiFetch<CircleItem[]>("/circles", { auth: true });
       setCircles(data);
     } catch (err) {
-      msgApi.error(err instanceof Error ? err.message : "Could not load circles.");
+      const text = getErrorMessage(err, "Could not load circles.");
+      setLoadError(text);
+      msgApi.error(text);
     } finally {
       setLoading(false);
     }
@@ -48,12 +53,15 @@ export default function CirclesPage() {
   }, [loadCircles]);
 
   const joinCircle = async (id: string) => {
+    setJoiningId(id);
     try {
       await apiFetch(`/circles/${id}/join`, { method: "POST", auth: true });
       msgApi.success("Joined circle.");
-      loadCircles();
+      await loadCircles();
     } catch (err) {
-      msgApi.error(err instanceof Error ? err.message : "Could not join circle.");
+      msgApi.error(getErrorMessage(err, "Could not join circle."));
+    } finally {
+      setJoiningId(null);
     }
   };
 
@@ -87,7 +95,9 @@ export default function CirclesPage() {
         <Typography.Title level={3} style={{ margin: 0 }}>
           <TeamOutlined /> Topic Circles
         </Typography.Title>
-        <Button onClick={loadCircles} loading={loading}>Refresh</Button>
+        <Button icon={<ReloadOutlined />} onClick={() => void loadCircles()} loading={loading}>
+          Refresh
+        </Button>
       </div>
 
       <Alert
@@ -95,6 +105,35 @@ export default function CirclesPage() {
         showIcon
         description="Circle posts are checked server-side after stripping personal identifiers. Images are disabled in circles to prevent non-consensual imagery risk."
       />
+
+      {loadError && (
+        <Alert
+          type="error"
+          showIcon
+          title="Could not load topic circles"
+          description={loadError}
+          action={
+            <Button size="small" type="primary" onClick={() => void loadCircles()} loading={loading}>
+              Try again
+            </Button>
+          }
+        />
+      )}
+
+      {loading && circles.length === 0 && !loadError && (
+        <Card>
+          <Space>
+            <Spin size="small" />
+            <Typography.Text type="secondary">Loading topic circles...</Typography.Text>
+          </Space>
+        </Card>
+      )}
+
+      {!loading && !loadError && circles.length === 0 && (
+        <Card>
+          <Typography.Text type="secondary">No topic circles are available right now.</Typography.Text>
+        </Card>
+      )}
 
       {circles.map((c) => {
         const title = c.titles[lang] || c.titles.en || c.slug;
@@ -118,7 +157,13 @@ export default function CirclesPage() {
                     <Button type="primary">Open Circle</Button>
                   </Link>
                 ) : (
-                  <Button type="primary" ghost icon={<PlusOutlined />} onClick={() => joinCircle(c.id)}>
+                  <Button
+                    type="primary"
+                    ghost
+                    icon={<PlusOutlined />}
+                    loading={joiningId === c.id}
+                    onClick={() => void joinCircle(c.id)}
+                  >
                     Join Circle
                   </Button>
                 )}

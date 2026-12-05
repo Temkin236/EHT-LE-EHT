@@ -2,9 +2,9 @@
 
 import React, { useEffect, useState } from "react";
 import { Alert, Button, Card, Checkbox, Form, Input, Select, Space, Tabs, Tag, Typography, message } from "antd";
-import { SafetyCertificateOutlined } from "@ant-design/icons";
+import { CopyOutlined, KeyOutlined, SafetyCertificateOutlined } from "@ant-design/icons";
 import { useRouter } from "next/navigation";
-import { apiFetch } from "@/src/lib/api";
+import { ApiError, apiFetch, getErrorMessage } from "@/src/lib/api";
 import { useEhitApp } from "@/src/components/AppShell";
 import { LiveSelfieCheck, type SelfieVerificationResult } from "@/src/components/LiveSelfieCheck";
 import { LANGUAGES, REGION_BANDS, type LanguageCode } from "@/src/lib/i18n";
@@ -19,13 +19,24 @@ interface Disclosure {
   sandbox_mode: boolean;
 }
 
+interface AuthResponse {
+  access_token: string;
+  refresh_token?: string | null;
+  recovery_code?: string | null;
+  member: StoredMember;
+}
+
 export default function OnboardingPage() {
   const router = useRouter();
   const { lang, setLang, refreshMember } = useEhitApp();
   const [disclosure, setDisclosure] = useState<Disclosure | null>(null);
   const [consent, setConsent] = useState(false);
   const [regionBand, setRegionBand] = useState("unspecified");
+  const [activeTab, setActiveTab] = useState("fayda");
   const [submitting, setSubmitting] = useState(false);
+  const [submitError, setSubmitError] = useState<string | null>(null);
+  const [duplicateConflict, setDuplicateConflict] = useState(false);
+  const [registeredCreds, setRegisteredCreds] = useState<{ handle: string; recoveryCode: string } | null>(null);
   const [selfieResult, setSelfieResult] = useState<SelfieVerificationResult>({
     confirmed: false,
     livenessScore: 0,
@@ -52,18 +63,35 @@ export default function OnboardingPage() {
       });
   }, []);
 
+  const completeNewRegistration = (res: AuthResponse, successText: string) => {
+    saveSession(res.access_token, res.member, res.refresh_token);
+    refreshMember();
+    msgApi.success(successText);
+    if (res.recovery_code) {
+      setRegisteredCreds({ handle: res.member.handle, recoveryCode: res.recovery_code });
+      return;
+    }
+    router.push("/app");
+  };
+
   const submitFayda = async (values: { fayda_id: string }) => {
     if (!consent) {
-      msgApi.warning("Please acknowledge the privacy disclosure before continuing.");
+      const text = "Please acknowledge the privacy disclosure before continuing.";
+      setSubmitError(text);
+      msgApi.warning(text);
       return;
     }
     if (!selfieResult.confirmed) {
-      msgApi.warning("Please complete the live selfie liveness check first (FR-1.1).");
+      const text = "Please complete the live selfie liveness check first (FR-1.1).";
+      setSubmitError(text);
+      msgApi.warning(text);
       return;
     }
     setSubmitting(true);
+    setSubmitError(null);
+    setDuplicateConflict(false);
     try {
-      const res = await apiFetch<{ access_token: string; member: StoredMember }>("/auth/verify/fayda-sandbox", {
+      const res = await apiFetch<AuthResponse>("/auth/verify/fayda-sandbox", {
         method: "POST",
         body: JSON.stringify({
           fayda_id: values.fayda_id,
@@ -76,12 +104,12 @@ export default function OnboardingPage() {
           consent_accepted: true,
         }),
       });
-      saveSession(res.access_token, res.member);
-      refreshMember();
-      msgApi.success(`Verified! Your anonymous handle is ${res.member.handle}`);
-        router.push("/app");
+      completeNewRegistration(res, `Verified! Your anonymous handle is ${res.member.handle}`);
     } catch (err) {
-      msgApi.error(err instanceof Error ? err.message : "Verification failed.");
+      const text = getErrorMessage(err, "Verification failed.");
+      setSubmitError(text);
+      setDuplicateConflict(err instanceof ApiError && err.status === 409);
+      msgApi.error(text);
     } finally {
       setSubmitting(false);
     }
@@ -89,12 +117,16 @@ export default function OnboardingPage() {
 
   const submitVouch = async (values: { vouch_code: string }) => {
     if (!consent) {
-      msgApi.warning("Please acknowledge the privacy disclosure before continuing.");
+      const text = "Please acknowledge the privacy disclosure before continuing.";
+      setSubmitError(text);
+      msgApi.warning(text);
       return;
     }
     setSubmitting(true);
+    setSubmitError(null);
+    setDuplicateConflict(false);
     try {
-      const res = await apiFetch<{ access_token: string; member: StoredMember }>("/auth/verify/vouch", {
+      const res = await apiFetch<AuthResponse>("/auth/verify/vouch", {
         method: "POST",
         body: JSON.stringify({
           vouch_code: values.vouch_code,
@@ -103,15 +135,77 @@ export default function OnboardingPage() {
           consent_accepted: true,
         }),
       });
-      saveSession(res.access_token, res.member);
-      refreshMember();
-      msgApi.success(`Partner vouch accepted! Your anonymous handle is ${res.member.handle}`);
-        router.push("/app");
+      completeNewRegistration(res, `Partner vouch accepted! Your anonymous handle is ${res.member.handle}`);
     } catch (err) {
-      msgApi.error(err instanceof Error ? err.message : "Vouch verification failed.");
+      const text = getErrorMessage(err, "Vouch verification failed.");
+      setSubmitError(text);
+      msgApi.error(text);
     } finally {
       setSubmitting(false);
     }
+  };
+
+  const submitMemberLogin = async (values: { handle: string; recovery_code: string }) => {
+    setSubmitting(true);
+    setSubmitError(null);
+    setDuplicateConflict(false);
+    try {
+      const res = await apiFetch<AuthResponse>("/auth/member/login", {
+        method: "POST",
+        body: JSON.stringify(values),
+      });
+      saveSession(res.access_token, res.member, res.refresh_token);
+      refreshMember();
+      msgApi.success(`Welcome back, ${res.member.handle}`);
+      router.push("/app");
+    } catch (err) {
+      const text = getErrorMessage(err, "Sign-in failed.");
+      setSubmitError(text);
+      msgApi.error(text);
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const submitFaydaLogin = async (values: { fayda_id: string }) => {
+    if (!selfieResult.confirmed) {
+      const text = "Please complete the live selfie liveness check first (FR-1.1).";
+      setSubmitError(text);
+      msgApi.warning(text);
+      return;
+    }
+    setSubmitting(true);
+    setSubmitError(null);
+    setDuplicateConflict(false);
+    try {
+      const res = await apiFetch<AuthResponse>("/auth/login/fayda-sandbox", {
+        method: "POST",
+        body: JSON.stringify({
+          fayda_id: values.fayda_id,
+          selfie_confirmed: selfieResult.confirmed,
+          selfie_liveness_score: selfieResult.livenessScore,
+          eligible_woman_or_girl: true,
+        }),
+      });
+      saveSession(res.access_token, res.member, res.refresh_token);
+      refreshMember();
+      msgApi.success(`Welcome back, ${res.member.handle}`);
+      router.push("/app");
+    } catch (err) {
+      const text = getErrorMessage(err, "Sign-in failed.");
+      setSubmitError(text);
+      msgApi.error(text);
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const copyRecoveryDetails = async () => {
+    if (!registeredCreds || typeof navigator === "undefined" || !navigator.clipboard) return;
+    await navigator.clipboard.writeText(
+      `Handle: ${registeredCreds.handle}\nRecovery Code: ${registeredCreds.recoveryCode}`
+    );
+    msgApi.success("Handle and recovery code copied.");
   };
 
   return (
@@ -130,10 +224,52 @@ export default function OnboardingPage() {
             Verification confirms women-only community access and prevents duplicate or revoked infiltrator accounts.
             Your real name and ID are never displayed or saved.
           </Typography.Text>
+          {!registeredCreds && activeTab !== "signin" && (
+            <Button
+              size="small"
+              icon={<KeyOutlined />}
+              onClick={() => {
+                setSubmitError(null);
+                setDuplicateConflict(false);
+                setActiveTab("signin");
+              }}
+            >
+              Already verified? Sign back in
+            </Button>
+          )}
         </Space>
       </Card>
 
-      {disclosure && (
+      {registeredCreds && (
+        <Card title="Save Your Returning Sign-In Details">
+          <Space orientation="vertical" size={12} style={{ width: "100%" }}>
+            <Alert
+              type="success"
+              showIcon
+              title="Account Created — Save This Recovery Code Now"
+              description="Your session stays signed in automatically with refresh tokens. Keep this handle and one-time recovery code if you ever clear your browser or use Quick Exit."
+            />
+            <div style={{ background: "#F7F5F0", padding: 12, borderRadius: 8 }}>
+              <Typography.Paragraph style={{ marginBottom: 6 }}>
+                <strong>Anonymous Handle:</strong> <Typography.Text code>{registeredCreds.handle}</Typography.Text>
+              </Typography.Paragraph>
+              <Typography.Paragraph style={{ marginBottom: 0 }}>
+                <strong>Recovery Code:</strong> <Typography.Text code>{registeredCreds.recoveryCode}</Typography.Text>
+              </Typography.Paragraph>
+            </div>
+            <Space wrap>
+              <Button icon={<CopyOutlined />} onClick={copyRecoveryDetails}>
+                Copy Details
+              </Button>
+              <Button type="primary" onClick={() => router.push("/app")}>
+                Continue to Ehit Le Ehit
+              </Button>
+            </Space>
+          </Space>
+        </Card>
+      )}
+
+      {!registeredCreds && disclosure && activeTab !== "signin" && (
         <Card title="Before You Verify (Privacy & Prototype Disclosure)">
           <Space orientation="vertical" size={10} style={{ width: "100%" }}>
             <Alert type="info" title="Discarded Immediately" description={disclosure.discarded_immediately.join("; ")} />
@@ -156,34 +292,72 @@ export default function OnboardingPage() {
         </Card>
       )}
 
+      {!registeredCreds && (
       <Card>
         <Space orientation="vertical" size={12} style={{ width: "100%" }}>
-          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))", gap: 12 }}>
-            <div>
-              <Typography.Text strong style={{ display: "block", marginBottom: 4 }}>
-                Preferred Language
-              </Typography.Text>
-              <Select
-                value={lang}
-                onChange={(v) => setLang(v as LanguageCode)}
-                style={{ width: "100%" }}
-                options={LANGUAGES.map((l) => ({ value: l.code, label: `${l.nativeLabel} (${l.label})` }))}
-              />
+          {activeTab !== "signin" && (
+            <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))", gap: 12 }}>
+              <div>
+                <Typography.Text strong style={{ display: "block", marginBottom: 4 }}>
+                  Preferred Language
+                </Typography.Text>
+                <Select
+                  value={lang}
+                  onChange={(v) => setLang(v as LanguageCode)}
+                  style={{ width: "100%" }}
+                  options={LANGUAGES.map((l) => ({ value: l.code, label: `${l.nativeLabel} (${l.label})` }))}
+                />
+              </div>
+              <div>
+                <Typography.Text strong style={{ display: "block", marginBottom: 4 }}>
+                  Region Band (Optional, Never GPS)
+                </Typography.Text>
+                <Select
+                  value={regionBand}
+                  onChange={setRegionBand}
+                  style={{ width: "100%" }}
+                  options={REGION_BANDS}
+                />
+              </div>
             </div>
-            <div>
-              <Typography.Text strong style={{ display: "block", marginBottom: 4 }}>
-                Region Band (Optional, Never GPS)
-              </Typography.Text>
-              <Select
-                value={regionBand}
-                onChange={setRegionBand}
-                style={{ width: "100%" }}
-                options={REGION_BANDS}
-              />
-            </div>
-          </div>
+          )}
+
+          {submitError && (
+            <Alert
+              type="error"
+              showIcon
+              closable
+              onClose={() => {
+                setSubmitError(null);
+                setDuplicateConflict(false);
+              }}
+              title={activeTab === "signin" ? "Could not sign in" : "Verification could not be completed"}
+              description={submitError}
+              action={
+                duplicateConflict ? (
+                  <Button
+                    size="small"
+                    type="primary"
+                    onClick={() => {
+                      setSubmitError(null);
+                      setDuplicateConflict(false);
+                      setActiveTab("signin");
+                    }}
+                  >
+                    Go to Sign-In
+                  </Button>
+                ) : undefined
+              }
+            />
+          )}
 
           <Tabs
+            activeKey={activeTab}
+            onChange={(key) => {
+              setActiveTab(key);
+              setSubmitError(null);
+              setDuplicateConflict(false);
+            }}
             items={[
               {
                 key: "fayda",
@@ -235,10 +409,82 @@ export default function OnboardingPage() {
                   </Form>
                 ),
               },
+              {
+                key: "signin",
+                label: "Returning Member Sign-In",
+                children: (
+                  <Space orientation="vertical" size={14} style={{ width: "100%" }}>
+                    <Alert
+                      type="info"
+                      showIcon
+                      title="Sign Back Into Your Existing Anonymous Account"
+                      description="Don't have a recovery code (or created your account earlier)? Use Existing Fayda ID + Selfie, then generate a Recovery Code anytime in Safety & Settings."
+                    />
+                    <Tabs
+                      type="card"
+                      defaultActiveKey="fayda-login"
+                      items={[
+                        {
+                          key: "fayda-login",
+                          label: "Existing Fayda ID + Selfie",
+                          children: (
+                            <Form layout="vertical" onFinish={submitFaydaLogin}>
+                              <Form.Item
+                                label="Existing Test Fayda ID"
+                                name="fayda_id"
+                                rules={[{ required: true, min: 4, message: "Enter your previously verified Fayda ID" }]}
+                              >
+                                <Input placeholder="e.g. FAYDA-DEMO-101" size="large" />
+                              </Form.Item>
+                              <LiveSelfieCheck value={selfieResult} onChange={setSelfieResult} />
+                              <Button
+                                type="primary"
+                                size="large"
+                                block
+                                htmlType="submit"
+                                loading={submitting}
+                                disabled={!selfieResult.confirmed}
+                              >
+                                Sign In with Existing Fayda ID + Selfie
+                              </Button>
+                            </Form>
+                          ),
+                        },
+                        {
+                          key: "code-login",
+                          label: "Handle + Recovery Code",
+                          children: (
+                            <Form layout="vertical" onFinish={submitMemberLogin}>
+                              <Form.Item
+                                label="Anonymous Handle"
+                                name="handle"
+                                rules={[{ required: true, min: 2, message: "Enter your handle (e.g. Zambaba-4447)" }]}
+                              >
+                                <Input placeholder="e.g. Zambaba-4447" size="large" />
+                              </Form.Item>
+                              <Form.Item
+                                label="Recovery Code"
+                                name="recovery_code"
+                                rules={[{ required: true, min: 6, message: "Enter your EHIT-... recovery code" }]}
+                              >
+                                <Input.Password placeholder="EHIT-XXXX-XXXX-XXXX" size="large" />
+                              </Form.Item>
+                              <Button type="primary" htmlType="submit" size="large" block loading={submitting}>
+                                Sign In with Handle & Recovery Code
+                              </Button>
+                            </Form>
+                          ),
+                        },
+                      ]}
+                    />
+                  </Space>
+                ),
+              },
             ]}
           />
         </Space>
       </Card>
+      )}
     </Space>
   );
 }

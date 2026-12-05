@@ -57,6 +57,7 @@ class CompanionChatResponse(BaseModel):
     referrals: List[dict]
     limitations_notice: str
     model_used: str
+    language: str = "am"
 
 
 class ConsultationCreateRequest(BaseModel):

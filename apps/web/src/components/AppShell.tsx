@@ -2,7 +2,7 @@
 
 import React, { createContext, useCallback, useContext, useEffect, useState } from "react";
 import { AntdRegistry } from "@ant-design/nextjs-registry";
-import { Button, ConfigProvider, Modal, Select, Space, Tag, Typography } from "antd";
+import { Alert, Button, ConfigProvider, Modal, Select, Space, Tag, Typography } from "antd";
 import {
   BookOutlined,
   CompassOutlined,
@@ -15,6 +15,7 @@ import {
 } from "@ant-design/icons";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { SESSION_EXPIRED_EVENT, SESSION_REFRESHED_EVENT, revokeSessionRemote } from "@/src/lib/api";
 import { ehitTheme } from "@/src/lib/theme";
 import { LANGUAGES, type LanguageCode, t } from "@/src/lib/i18n";
 import {
@@ -59,15 +60,38 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const [decoyMode, setDecoyMode] = useState<"calculator" | "notes">("calculator");
   const [secretPin, setSecretPin] = useState("2468");
   const [pgActive, setPgActive] = useState(false);
+  const [sessionNotice, setSessionNotice] = useState<string | null>(null);
 
   const refreshMember = useCallback(() => {
-    setMember(getStoredMember());
+    const nextMember = getStoredMember();
+    setMember(nextMember);
+    if (nextMember) {
+      setSessionNotice(null);
+    }
     const dis = getDisguisedConfig();
     setSecretPin(dis.pin);
     const pg = getPrivacyGuardSettings();
     setPgActive(pg.enabled);
     setDecoyMode(pg.decoy);
   }, []);
+
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const onExpired = (event: Event) => {
+      const custom = event as CustomEvent<string | undefined>;
+      setMember(null);
+      setSessionNotice(custom.detail || "Your anonymous session expired. Please verify or sign in again.");
+    };
+    const onRefreshed = () => {
+      refreshMember();
+    };
+    window.addEventListener(SESSION_EXPIRED_EVENT, onExpired);
+    window.addEventListener(SESSION_REFRESHED_EVENT, onRefreshed);
+    return () => {
+      window.removeEventListener(SESSION_EXPIRED_EVENT, onExpired);
+      window.removeEventListener(SESSION_REFRESHED_EVENT, onRefreshed);
+    };
+  }, [refreshMember]);
 
   useEffect(() => {
     let active = true;
@@ -108,6 +132,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
    * replace URL history, and present plausible neutral calculator screen.
    */
   const quickExit = useCallback(() => {
+    revokeSessionRemote();
     wipeSensitiveDeviceState(true);
     setMember(null);
     setDecoyMode("calculator");
@@ -203,6 +228,23 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               </header>
 
               <main style={{ maxWidth: 880, margin: "0 auto", padding: "16px 14px" }}>
+                {sessionNotice && !member && (
+                  <Alert
+                    type="warning"
+                    showIcon
+                    closable
+                    onClose={() => setSessionNotice(null)}
+                    style={{ marginBottom: 14 }}
+                    title="Session ended"
+                    description={sessionNotice}
+                    action={
+                      <Space wrap>
+                        <Link href="/onboarding"><Button size="small" type="primary">Verify & Rejoin</Button></Link>
+                        <Link href="/staff"><Button size="small">Staff Sign-In</Button></Link>
+                      </Space>
+                    }
+                  />
+                )}
                 {!isResourcesRoute && pgActive && member && (
                   <PrivacyGuardMonitor active={pgActive && !locked} onTriggerDecoy={triggerDecoy} />
                 )}

@@ -4,7 +4,7 @@ import React, { useState } from "react";
 import { Alert, Button, Card, Form, Input, Space, message } from "antd";
 import { UserSwitchOutlined } from "@ant-design/icons";
 import { useRouter } from "next/navigation";
-import { apiFetch } from "@/src/lib/api";
+import { apiFetch, getErrorMessage } from "@/src/lib/api";
 import { useEhitApp } from "@/src/components/AppShell";
 import { saveSession, type StoredMember } from "@/src/lib/storage";
 
@@ -12,16 +12,21 @@ export default function StaffLoginPage() {
   const router = useRouter();
   const { refreshMember } = useEhitApp();
   const [loading, setLoading] = useState(false);
+  const [loginError, setLoginError] = useState<string | null>(null);
   const [msgApi, contextHolder] = message.useMessage();
 
   const onFinish = async (values: { handle: string; secret: string }) => {
     setLoading(true);
+    setLoginError(null);
     try {
-      const res = await apiFetch<{ access_token: string; member: StoredMember }>("/auth/staff/login", {
-        method: "POST",
-        body: JSON.stringify(values),
-      });
-      saveSession(res.access_token, res.member);
+      const res = await apiFetch<{ access_token: string; refresh_token?: string; member: StoredMember }>(
+        "/auth/staff/login",
+        {
+          method: "POST",
+          body: JSON.stringify(values),
+        }
+      );
+      saveSession(res.access_token, res.member, res.refresh_token);
       refreshMember();
       msgApi.success(`Signed in as ${res.member.handle} (${res.member.role})`);
       if (res.member.role === "moderator") router.push("/moderator");
@@ -29,7 +34,9 @@ export default function StaffLoginPage() {
       else if (res.member.role === "partner_analyst") router.push("/partner");
       else router.push("/app");
     } catch (err) {
-      msgApi.error(err instanceof Error ? err.message : "Sign-in failed.");
+      const text = getErrorMessage(err, "Sign-in failed.");
+      setLoginError(text);
+      msgApi.error(text);
     } finally {
       setLoading(false);
     }
@@ -45,6 +52,17 @@ export default function StaffLoginPage() {
           title="Demo Prototype Credentials (Non-Production)"
           description="Moderator: Mod-Selam / demo-mod-pin · Helper: Helper-EWLA / demo-helper-pin · Partner Analyst: Partner-UNW / demo-partner-pin"
         />
+        {loginError && (
+          <Alert
+            type="error"
+            showIcon
+            closable
+            onClose={() => setLoginError(null)}
+            style={{ marginBottom: 16 }}
+            title="Could not sign in"
+            description={loginError}
+          />
+        )}
         <Form layout="vertical" onFinish={onFinish}>
           <Form.Item label="Role Handle" name="handle" rules={[{ required: true }]}>
             <Input placeholder="Mod-Selam" size="large" />

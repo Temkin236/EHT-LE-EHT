@@ -3,7 +3,8 @@
 from __future__ import annotations
 
 from dataclasses import dataclass, field
-from typing import List
+import re
+from typing import List, Optional
 
 from google import genai
 from pydantic import BaseModel, Field
@@ -15,12 +16,161 @@ from app.db.models import ReferralService, VettedGuidanceDoc
 from app.services.llm_client import generate_structured_json
 from app.services.pii import scan_and_scrub_pii
 
+SupportedLanguage = str
+
+_SUPPORTED_LANGUAGES = ("am", "om", "ti", "so", "en")
+
+_LANGUAGE_LABELS = {
+    "am": "Amharic (አማርኛ)",
+    "om": "Afaan Oromoo (Oromo)",
+    "ti": "Tigrinya (ትግርኛ)",
+    "so": "Somali (Af-Soomaali)",
+    "en": "English",
+}
+
+_TI_GEEZ_MARKERS = (
+    "ኣሎ", "ኣላ", "ኣለኹ", "ኣለኺ", "ኣይ", "እዩ", "እያ", "እዮም", "ከመይ", "ሓብተይ",
+    "ጽቡቕ", "የቐንየለይ", "እንታይ", "ክገብር", "ብዛዕባ", "ዘሎ", "ንዓኺ", "ዲኺ", "ትኽእሊ",
+    "ሰበይቲ", "ስልኪ", "ክመውት", "ነብሰይ", "ዝኾነ", "ኣብዚ", "ምሳኺ", "ብሓባር", "ውሑስ",
+    "ክትነግርኒ", "ትደልዪ", "የፈርሓኒ", "በጃኺ", "ይርድኣኒ", "ኣይኮንክን",
+)
+
+_AM_GEEZ_MARKERS = (
+    "ነው", "ናት", "ነሽ", "እህቴ", "እባክሽ", "አለሁ", "ምን", "ላድርግ", "እንዴት", "ሰላም",
+    "አመሰግናለሁ", "ደህና", "ነገር", "እችላለሁ", "አትፍሪ", "ይሰማኛል", "ብቻሽን", "እያስፈራራኝ",
+    "ገንዘብ", "ንገሪኝ", "ትችያለሽ", "አብረን", "ደስ", "ያለብሽ", "መፍትሄ",
+)
+
+_OM_WORDS = {
+    "akkam", "akkami", "nagaa", "nagaan", "nagaatti", "galatoomi", "galatoomaa",
+    "obboleettii", "obbooleettii", "obboleessa", "maallaqa", "bilbila", "suuraa",
+    "viidiyoo", "maal", "godhu", "gochuu", "doorsisa", "doorsisaa", "doorsise",
+    "jira", "jirti", "jirta", "jiru", "hin", "qaba", "qabdi", "qabda", "rakkoo",
+    "gargaarsa", "deeggarsa", "garuu", "ykn", "irratti", "irra", "keessa",
+    "keessatti", "kana", "kun", "akkas", "dubartii", "fayyaa", "eeyyee", "lakki",
+    "maaloo", "baay'ee", "baayee", "namni", "nama", "natti", "sitti", "koo",
+    "kee", "seera", "poolisii", "hojii", "mana", "hordoffii", "ta'e", "du'uu",
+    "ajjeesuu", "barbaada", "barbaaddaa", "himi", "dubbachuu", "sodaadhe",
+    "sodaadha", "iccitii", "nageenya", "tarkaanfii", "kophaa", "naaf", "siif",
+    "gaafachaa", "maxxansa", "jedhee", "waa'ee", "afaan", "oromoo",
+}
+
+_SO_WORDS = {
+    "salaan", "mahadsanid", "mahadsan", "sidee", "tahay", "tihid", "fiican",
+    "caawimo", "caawi", "taageero", "dhibaato", "walaal", "walaashay", "maxaan",
+    "maxaa", "waxaan", "waxa", "hadda", "fadlan", "iga", "ila", "hanjabaya",
+    "hanjabaad", "sawir", "sawirkayga", "lacag", "ammaan", "qof", "kale", "waa",
+    "aan", "ayaa", "laakiin", "haween", "sameeyaa", "sheeg", "dhibaataynta",
+    "baqayaa", "naxdin", "nolol", "dhacay", "joogtaa", "qarsoodi", "kugu",
+    "keligaa", "naftayda", "dilo", "soomaali", "af",
+}
+
+_AM_LATIN_WORDS = {
+    "selam", "endemin", "endeminesh", "dehna", "ameseginalehu", "ehte", "ehete",
+    "yene", "laderg", "aderg", "eyalugn", "eyaderegegn", "eyasferaragn",
+    "yizenign", "kalsetesh", "birr", "foto", "ene", "anchi", "betam", "eshi",
+    "ishii", "ahun", "ferahu", "asferaragn", "miker", "erdata", "lemn",
+    "negeregn", "neger", "amharic", "amarigna",
+}
+
+_EN_WORDS = {
+    "hello", "hi", "hey", "hiii", "help", "please", "someone", "threatening",
+    "threat", "blackmail", "blackmailing", "extortion", "money", "photo",
+    "photos", "picture", "video", "what", "should", "can", "could", "how",
+    "why", "who", "when", "where", "thank", "thanks", "need", "scared",
+    "afraid", "worried", "with", "the", "and", "for", "you", "your", "my",
+    "me", "am", "is", "are", "this", "that", "have", "from", "they", "them",
+    "feel", "alone", "want", "die", "hurt", "myself", "ok", "okay", "yes", "no",
+    "english",
+}
+
+
+def _detect_message_language(text: str) -> tuple[Optional[str], int]:
+    """Detect one of the 5 supported languages from message text, returning (lang, strength)."""
+    cleaned = text.strip()
+    if not cleaned:
+        return None, 0
+
+    geez_chars = len(re.findall(r"[\u1200-\u137F]", cleaned))
+    if geez_chars > 0:
+        ti_score = sum(1 for m in _TI_GEEZ_MARKERS if m in cleaned)
+        am_score = sum(1 for m in _AM_GEEZ_MARKERS if m in cleaned)
+        if ti_score > am_score:
+            return "ti", max(2, ti_score)
+        return "am", max(2, am_score or 1)
+
+    words = re.findall(r"[a-z']+", cleaned.lower())
+    if not words:
+        return None, 0
+
+    word_set = set(words)
+    scores = {
+        "om": sum(1 for w in words if w in _OM_WORDS),
+        "so": sum(1 for w in words if w in _SO_WORDS),
+        "am": sum(1 for w in words if w in _AM_LATIN_WORDS),
+        "en": sum(1 for w in words if w in _EN_WORDS),
+    }
+    # Boost Afaan Oromoo when distinctive doubled-vowel / glottal patterns appear with an Oromo token
+    if scores["om"] > 0 and ("'" in cleaned.lower() or any(v in word_set for v in ("akkam", "obboleettii", "maal", "maallaqa", "suuraa", "gargaarsa"))):
+        scores["om"] += 1
+
+    best_lang, best_score = max(scores.items(), key=lambda item: item[1])
+    if best_score == 0:
+        return None, 0
+    return best_lang, best_score
+
+
+def _resolve_conversation_language(
+    message: str,
+    history: List[dict] | None,
+    fallback: str,
+) -> str:
+    """Keep the language the user started/writes in across the 5 supported languages."""
+    safe_fallback = fallback if fallback in _SUPPORTED_LANGUAGES else "am"
+    user_turns = [str(turn.get("text", "")) for turn in (history or []) if turn.get("role") == "user"]
+
+    start_lang: Optional[str] = None
+    last_history_lang: Optional[str] = None
+    for turn_text in user_turns:
+        detected, _ = _detect_message_language(turn_text)
+        if detected:
+            if start_lang is None:
+                start_lang = detected
+            last_history_lang = detected
+
+    current_lang, current_strength = _detect_message_language(message)
+    prior_lang = last_history_lang or start_lang
+
+    if prior_lang:
+        if current_lang is None:
+            return prior_lang
+        # Short loanword/acknowledgement (e.g. "ok", "yes", "telegram") should not flip a non-English chat to English
+        if prior_lang != "en" and current_lang == "en" and current_strength < 2:
+            return prior_lang
+        return current_lang
+
+    if current_lang:
+        return current_lang
+    return safe_fallback
+
 
 class CompanionStructuredReply(BaseModel):
-    reply: str = Field(description="Calm, survivor-centred response strictly grounded in the vetted guidance.")
-    safe_steps: List[str] = Field(default_factory=list)
+    reply: str = Field(
+        description=(
+            "Warm, natural, friend-like conversational reply (2-4 concise sentences) ending with a gentle, "
+            "caring follow-up question when helpful."
+        )
+    )
+    safe_steps: List[str] = Field(
+        default_factory=list,
+        description="Optional short checklist ONLY when concrete action steps are requested or urgently needed; leave empty during normal conversation.",
+    )
     cited_guidance_ids: List[str] = Field(default_factory=list)
-    recommend_human_helper: bool = True
+    needs_helplines: bool = Field(
+        default=False,
+        description="True only when the user is in crisis/danger, describes abuse, or asks for hotlines/help.",
+    )
+    recommend_human_helper: bool = False
 
 
 @dataclass
@@ -31,6 +181,7 @@ class CompanionResult:
     referrals: List[dict]
     limitations_notice: str
     model_used: str
+    language: str = "am"
 
 
 _LIMITATIONS = {
@@ -71,59 +222,39 @@ _ACUTE_DISTRESS_MARKERS = (
 _ACUTE_DISTRESS_RESPONSES = {
     "en": {
         "reply": (
-            "I hear how much pain you are carrying right now, and you do not have to face this alone. "
-            "Your life and safety matter. Please reach out right now to someone you trust or call a confidential "
-            "support line—human counselors and emergency responders are ready to help you through this moment."
+            "I hear how much pain you're carrying right now, and I'm right here with you—you don't have to go through "
+            "this alone. Please don't hurt yourself or anyone else. Are you in a safe place right now, and do you want "
+            "to tell me what's going on?"
         ),
-        "steps": [
-            "Call EliDA (9043) for confidential emotional support or MSI Ethiopia (8844) for care guidance.",
-            "If you are in immediate physical danger or feel unable to stay safe, call 991 right away.",
-            "Move to a safer place or stay near a trusted friend, family member, or neighbor while you reach out.",
-        ],
+        "steps": [],
     },
     "am": {
         "reply": (
-            "አሁን ያለብሽ ከባድ ጭንቀት እና ህመም ይሰማኛል፤ ብቻሽን አይደለሽም። ህይወትሽ እና ደህንነትሽ በጣም ዋጋ አላቸው። "
-            "እባክሽ አሁንኑ የምታምኚውን ሰው አነጋግሪ ወይም ከታች ካሉት ሚስጥራዊ የድጋፍ መስመሮች አንዱን ደውይ።"
+            "አሁን ያለብሽ ከባድ ጭንቀት እና ህመም ይሰማኛል፤ እዚሁ ከአንቺ ጋር ነኝ—ብቻሽን አይደለሽም። እባክሽ ራስሽንም ሆነ ሌላ ሰውን አትጉጂ። "
+            "አሁን ደህንነቱ በተጠበቀ ቦታ ላይ ነሽ? ምን እንደተፈጠረ ልታካፍዪኝ ትፈልጊያለሽ?"
         ),
-        "steps": [
-            "ሚስጥራዊ የስነ-ልቦና ድጋፍ ለማግኘት EliDA (9043) ወይም MSI (8844) አሁንኑ ይደውሉ።",
-            "ቀጥተኛ የአካል አደጋ ካለ ወይም ደህንነትዎ አስጊ ከሆነ ወዲያውኑ 991 ይደውሉ።",
-            "የሚያምኑትን ጓደኛ፣ ቤተሰብ ወይም ጎረቤት አጠገብዎ እንዲቆዩ ያድርጉ።",
-        ],
+        "steps": [],
     },
     "om": {
         "reply": (
-            "Dhiphinaa fi dhukkuba amma sitti dhaga'amaa jiru nan hubadha; kophaa kee miti. Lubbuun kee fi nageenyi kee baay'ee barbaachisaadha. "
-            "Maaloo amma nama amantu quunnami ykn sarara gargaarsaa iccitii armaan gadiitti bilbili."
+            "Dhiphinaa fi dhukkuba amma sitti dhaga'amaa jiru nan hubadha; ani asuma si waliin jira—kophaa kee miti. "
+            "Maaloo ofis ta'e nama biraa hin miidhin. Amma bakka nageenya qabu keessa jirtaa? Waan ta'e natti himuu barbaaddaa?"
         ),
-        "steps": [
-            "Deeggarsa xinsammuu iccitiif EliDA (9043) ykn MSI (8844) amma bilbili.",
-            "Yoo balaan ariifachiisaan jiraate ykn of eeguu dadhabde yeruma sana 991 bilbili.",
-            "Nama amantu bira turii gargaarsa kadhadhu.",
-        ],
+        "steps": [],
     },
     "ti": {
         "reply": (
-            "ሕጂ ዘለኪ ከቢድ ቃንዛን ጭንቀትን ይርድኣኒ እዩ፤ በይንኺ ኣይኮንክን። ህይወትክን ድሕንነትክን ኣዝዩ ክቡር እዩ። "
-            "በጃኺ ሕጂ እትኣምንዮ ሰብ ኣዘራርቢ ወይ ናብ ታሕቲ ዘለዉ ምስጢራዊ መስመራት ሓገዝ ደውሊ።"
+            "ሕጂ ዘለኪ ከቢድ ቃንዛን ጭንቀትን ይርድኣኒ እዩ፤ ኣብዚ ምሳኺ ኣለኹ—በይንኺ ኣይኮንክን። በጃኺ ንነብስኺ ይኹን ንኻልእ ሰብ ኣይትጉድኢ። "
+            "ሕጂ ኣብ ውሑስ ቦታ ዲኺ ዘለኺ? እንታይ ከም ዘጋጠመ ክትነግርኒዶ ትደልዪ?"
         ),
-        "steps": [
-            "ንምስጢራዊ ስነ-ልቦናዊ ደገፍ ናብ EliDA (9043) ወይ MSI (8844) ሕጂ ደውሊ።",
-            "ህጹጽ ሓደጋ እንተሃልዩ ብቕጽበት 991 ደውሊ።",
-            "ምስ እትኣምንዮ ዓርኪ ወይ ቤተሰብ ሓቢርኪ ጽንሒ።",
-        ],
+        "steps": [],
     },
     "so": {
         "reply": (
-            "Waan dareemayaa xanuunka iyo culayska ku haysta hadda; keligaa ma tihid. Noloshanada iyo badbaadadaadu waa muhiim. "
-            "Fadlan hadda la xiriir qof aad ku kalsoon tahay ama wac khadadka caawimaadda qarsoodiga ah ee hoose."
+            "Waan dareemayaa xanuunka iyo culayska ku haysta hadda; waan kula joogaa—keligaa ma tihid. "
+            "Fadlan naftaada ama qof kale wax ha yeelin. Hadda ma joogtaa meel ammaan ah, ma ii sheegi kartaa waxa dhacay?"
         ),
-        "steps": [
-            "Wac EliDA (9043) si aad u hesho taageero nafsi ah oo qarsoodi ah ama MSI (8844).",
-            "Haddii aad ku jirto khatar degdeg ah, isla markiiba wac 991.",
-            "La joog qof aad ku kalsoon tahay intaad caawimo helayso.",
-        ],
+        "steps": [],
     },
 }
 
@@ -203,14 +334,15 @@ def generate_companion_reply(
 ) -> CompanionResult:
     """Answer member questions like a warm, non-judgmental safe-space friend without retaining PII (FR-5.1–5.4, SD-9)."""
     settings = get_settings()
-    lang = language if language in ("am", "om", "ti", "so", "en") else "en"
+    lang = _resolve_conversation_language(message, history, language)
+    lang_label = _LANGUAGE_LABELS.get(lang, "English")
     all_refs = db.scalars(select(ReferralService)).all()
     ref_map = {r.id: r for r in all_refs}
 
     if _is_acute_distress(message):
         crisis_ref_ids = [
             rid
-            for rid in ("ref-elida-9043", "ref-police-991", "ref-msi-8844", "ref-ewla-7711", "ref-antitrafficking-8797")
+            for rid in ("ref-elida-9043", "ref-police-991")
             if rid in ref_map
         ]
         crisis_refs = [_format_referral(ref_map[rid], lang) for rid in crisis_ref_ids]
@@ -222,6 +354,7 @@ def generate_companion_reply(
             referrals=crisis_refs,
             limitations_notice=_LIMITATIONS.get(lang, _LIMITATIONS["en"]),
             model_used="acute-crisis-safety-response",
+            language=lang,
         )
 
     pii = scan_and_scrub_pii(message)
@@ -256,17 +389,25 @@ def generate_companion_reply(
 
     if settings.gemini_key_list or settings.groq_key_list:
         try:
+            script_hint = (
+                "Write in Ge'ez script unless the user explicitly wrote in Latin transliteration."
+                if lang in ("am", "ti")
+                else ""
+            )
             sys_prompt = (
                 "You are Ehit ('sister'), a warm, caring, non-judgmental friend and private safe-space companion "
-                f"for Ethiopian women and girls. Respond naturally and empathetically in language code '{lang}'.\n"
-                "CONVERSATION & DO-NO-HARM RULES (SD-9, FR-5.2, FR-5.3):\n"
-                "1. Talk like a supportive, trustworthy friend: listen without judging, blaming, or lecturing. "
-                "If she greets you or vents, respond warmly and invite her to share at her own pace—do NOT dump policy rules or bullet walls.\n"
-                "2. Never encourage self-harm, violence, or retaliation. Always protect her safety and dignity.\n"
-                "3. When she describes abuse, blackmail, stalking, leaked images, or fear, weave in practical safe steps from the Vetted Guidance and offer relevant verified Ethiopian hotlines gently.\n"
-                "4. Ground any specific Ethiopian legal/safety facts and phone numbers strictly in the Vetted Guidance and Referral Directory below; do NOT invent laws, numbers, shelters, or organizations.\n"
-                "5. NEVER ask for her real name, phone number, address, Fayda ID, or third-party identifying info.\n"
-                "6. Keep safe_steps empty ([]) for simple greetings/casual check-ins, and populate 2-4 concise steps only when she asks for help or shares a problem."
+                "for Ethiopian women and girls supporting 5 languages: Amharic (am), Afaan Oromoo (om), "
+                "Tigrinya (ti), Somali (so), and English (en).\n"
+                f"STRICT LANGUAGE RULE: The user is communicating in {lang_label} [code: {lang}]. "
+                f"You MUST write 'reply' and every item in 'safe_steps' strictly and exclusively in {lang_label}. "
+                f"{script_hint} Stay in the exact language the user started/uses—never switch to English or another "
+                "language even if some reference materials contain English terms; translate any guidance naturally.\n"
+                "CHAT STYLE & DO-NO-HARM RULES (SD-9, FR-5.2, FR-5.3):\n"
+                "1. Sound like a real, supportive human friend—NOT a brochure or customer-support bot. Keep 'reply' brief (2-3 natural sentences) and end with a gentle, caring follow-up question to keep listening.\n"
+                "2. Never judge, blame, lecture, or dump community rules. Never repeat in safe_steps what you already wrote in reply—leave safe_steps=[] unless she specifically needs a short checklist.\n"
+                "3. Never encourage self-harm, violence, or retaliation. If she mentions hurting herself or someone else, stay calm, remind her you're here, encourage stepping to safety, and ask a gentle check-in question.\n"
+                "4. Set needs_helplines=true ONLY when she is in danger/distress, describes abuse, or asks for support contacts—otherwise set needs_helplines=false so we don't overwhelm her with buttons.\n"
+                "5. Ground any Ethiopian legal/safety facts and phone numbers strictly in the Vetted Guidance and Referral Directory below; never invent laws or numbers, and never ask for her real name, phone, address, or Fayda ID."
             )
             prompt_parts = [
                 f"Vetted Guidance:\n{context_text}",
@@ -280,14 +421,15 @@ def generate_companion_reply(
                 schema_model=CompanionStructuredReply,
                 system_instruction=sys_prompt,
                 user_prompt="\n\n".join(prompt_parts),
-                max_output_tokens=700,
-                temperature=0.45,
+                max_output_tokens=600,
+                temperature=0.55,
                 gemini_client_cls=genai.Client,
                 provider_order="gemini_first",
             )
+            show_refs = parsed.needs_helplines or matched_topic
             return CompanionResult(
                 reply=parsed.reply,
-                safe_steps=parsed.safe_steps,
+                safe_steps=parsed.safe_steps[:3],
                 cited_guidance=[
                     {
                         "id": d.id,
@@ -298,9 +440,10 @@ def generate_companion_reply(
                     for d in docs
                     if matched_topic and d.id in (parsed.cited_guidance_ids or cited_ids)
                 ],
-                referrals=referrals if (matched_topic or parsed.safe_steps) else [],
+                referrals=referrals[:2] if show_refs else [],
                 limitations_notice=_LIMITATIONS.get(lang, _LIMITATIONS["en"]),
                 model_used=model_used,
+                language=lang,
             )
         except Exception:
             pass
@@ -313,6 +456,7 @@ def generate_companion_reply(
             referrals=[],
             limitations_notice=_LIMITATIONS.get(lang, _LIMITATIONS["en"]),
             model_used="vetted-grounded-fallback",
+            language=lang,
         )
 
     # Deterministic grounded fallback directly from matched vetted docs
@@ -339,5 +483,6 @@ def generate_companion_reply(
         referrals=referrals,
         limitations_notice=_LIMITATIONS.get(lang, _LIMITATIONS["en"]),
         model_used="vetted-grounded-fallback",
+        language=lang,
     )
 

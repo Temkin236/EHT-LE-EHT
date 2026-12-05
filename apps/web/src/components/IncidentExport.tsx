@@ -3,10 +3,10 @@
 import React, { useState } from "react";
 import { Alert, Button, Card, Checkbox, Input, Select, Space, Typography } from "antd";
 import Link from "next/link";
-import { API_BASE_URL, apiFetch } from "@/src/lib/api";
+import { API_BASE_URL, SESSION_EXPIRED_EVENT, apiFetch, getErrorMessage, refreshAccessToken } from "@/src/lib/api";
 import type { EvidenceEntry } from "@/src/lib/evidence-vault";
 import type { LanguageCode } from "@/src/lib/i18n";
-import { getStoredToken } from "@/src/lib/storage";
+import { clearSessionOnly, getStoredToken } from "@/src/lib/storage";
 
 type CaseCategory = "blackmail" | "stalking" | "ncii" | "rights_and_privacy";
 type HelperCategory = "blackmail" | "stalking" | "ncii" | "legal_aid" | "counseling" | "workplace";
@@ -62,33 +62,54 @@ export function IncidentExport({ entries, lang }: { entries: EvidenceEntry[]; la
     try {
       const token = getStoredToken();
       if (!token) throw new Error("Sign in again before exporting.");
-      const response = await fetch(`${API_BASE_URL}/evidence/report.pdf`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
-        body: JSON.stringify({
-          summary: summary.trim(),
-          actions_taken: actions.trim(),
-          case_category: category,
-          transcript_mode: includeOriginal ? "original" : "redacted",
-          complaint_draft: includeComplaint ? complaint.trim() : "",
-          entries: selected.map((entry) => ({
-            platform: entry.platform,
-            occurred_at: entry.occurred_at,
-            captured_at: entry.captured_at,
-            note: entry.note,
-            file_name: entry.file_name || "",
-            file_sha256: entry.file_sha256,
-            hash_source: entry.hash_source,
-            transcript: includeOriginal ? entry.extracted_text : entry.redacted_text,
-            categories: entry.assessment.categories,
-            crisis_signals: entry.assessment.crisis_signals,
-            severity: entry.assessment.severity,
-          })),
-        }),
-      });
+      const sendReportRequest = (bearer: string) =>
+        fetch(`${API_BASE_URL}/evidence/report.pdf`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json", Authorization: `Bearer ${bearer}` },
+          body: JSON.stringify({
+            summary: summary.trim(),
+            actions_taken: actions.trim(),
+            case_category: category,
+            transcript_mode: includeOriginal ? "original" : "redacted",
+            complaint_draft: includeComplaint ? complaint.trim() : "",
+            entries: selected.map((entry) => ({
+              platform: entry.platform,
+              occurred_at: entry.occurred_at,
+              captured_at: entry.captured_at,
+              note: entry.note,
+              file_name: entry.file_name || "",
+              file_sha256: entry.file_sha256,
+              hash_source: entry.hash_source,
+              transcript: includeOriginal ? entry.extracted_text : entry.redacted_text,
+              categories: entry.assessment.categories,
+              crisis_signals: entry.assessment.crisis_signals,
+              severity: entry.assessment.severity,
+            })),
+          }),
+        });
+      let response: Response;
+      try {
+        response = await sendReportRequest(token);
+        if (response.status === 401) {
+          const renewed = await refreshAccessToken();
+          if (renewed) {
+            response = await sendReportRequest(renewed);
+          }
+        }
+      } catch {
+        throw new Error("Cannot reach the server right now. Check your connection and try again.");
+      }
       if (!response.ok) {
         const detail = await response.json().catch(() => ({}));
-        throw new Error(typeof detail.detail === "string" ? detail.detail : `PDF export failed (${response.status}).`);
+        const msg =
+          typeof detail.detail === "string" && detail.detail.trim()
+            ? detail.detail
+            : `PDF export failed (${response.status}).`;
+        if (response.status === 401 && typeof window !== "undefined") {
+          clearSessionOnly();
+          window.dispatchEvent(new CustomEvent(SESSION_EXPIRED_EVENT, { detail: msg }));
+        }
+        throw new Error(msg);
       }
       const url = URL.createObjectURL(await response.blob());
       const link = document.createElement("a");
@@ -100,7 +121,7 @@ export function IncidentExport({ entries, lang }: { entries: EvidenceEntry[]; la
       window.setTimeout(() => URL.revokeObjectURL(url), 60_000);
       setSuccess("Report downloaded. Review it before sharing.");
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "Could not export the report.");
+      setError(getErrorMessage(cause, "Could not export the report."));
     } finally {
       setBusy(false);
     }

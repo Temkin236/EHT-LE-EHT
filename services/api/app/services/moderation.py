@@ -133,7 +133,10 @@ def _infer_circle_suggestions(raw_text: str, crisis: List[str], categories: List
     lower = raw_text.lower()
     slugs: List[str] = []
     reasons: List[str] = []
-    if any(sig in crisis for sig in ("blackmail", "sextortion", "ncii")):
+    if any(sig in crisis for sig in ("blackmail", "sextortion", "ncii")) or (
+        any(w in lower or w in raw_text for w in ("blackmail", "extort", "sextort", "leak", "photo", "nude", "ፎቶ", "ብላክሜይል"))
+        and any(w in lower or w in raw_text for w in ("money", "birr", "pay", "threat", "ገንዘብ", "ማስፈራሪያ"))
+    ):
         slugs.append("blackmail-sextortion")
         reasons.append("Peers and safety steps for blackmail or intimate-image threats")
     if any(w in lower or w in raw_text for w in ("workplace", "boss", "campus", "university", "school", "ስራ", "ግቢ", "ዩኒቨርሲቲ", "hojii")):

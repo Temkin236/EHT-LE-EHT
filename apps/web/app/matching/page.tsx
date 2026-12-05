@@ -4,7 +4,7 @@ import React, { useState } from "react";
 import { Alert, Button, Card, Input, Space, Switch, Tag, Typography, message } from "antd";
 import { CompassOutlined, PlusOutlined, SafetyCertificateOutlined, SendOutlined } from "@ant-design/icons";
 import Link from "next/link";
-import { apiFetch } from "@/src/lib/api";
+import { apiFetch, getErrorMessage } from "@/src/lib/api";
 import { useEhitApp } from "@/src/components/AppShell";
 
 interface SuggestedCircle {
@@ -34,12 +34,14 @@ export default function MatchingPage() {
   const [optedIn, setOptedIn] = useState(true);
   const [situation, setSituation] = useState("");
   const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
   const [result, setResult] = useState<MatchResult | null>(null);
   const [msgApi, contextHolder] = message.useMessage();
 
   const findMatches = async () => {
     if (!situation.trim()) return;
     setLoading(true);
+    setError(null);
     try {
       const data = await apiFetch<MatchResult>("/circles/match", {
         method: "POST",
@@ -48,7 +50,9 @@ export default function MatchingPage() {
       });
       setResult(data);
     } catch (err) {
-      msgApi.error(err instanceof Error ? err.message : "Could not match circles right now.");
+      const text = getErrorMessage(err, "Could not match circles right now.");
+      setError(text);
+      msgApi.error(text);
     } finally {
       setLoading(false);
     }
@@ -69,7 +73,7 @@ export default function MatchingPage() {
       );
       msgApi.success("Joined circle.");
     } catch (err) {
-      msgApi.error(err instanceof Error ? err.message : "Could not join circle.");
+      msgApi.error(getErrorMessage(err, "Could not join circle."));
     }
   };
 
@@ -119,6 +123,16 @@ export default function MatchingPage() {
               <Button type="primary" icon={<SendOutlined />} loading={loading} onClick={() => void findMatches()}>
                 Analyze & Match Circles
               </Button>
+              {error && (
+                <Alert
+                  type="error"
+                  showIcon
+                  closable
+                  onClose={() => setError(null)}
+                  title="Matching unavailable"
+                  description={error}
+                />
+              )}
             </Space>
           </Card>
 

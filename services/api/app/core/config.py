@@ -38,7 +38,8 @@ class Settings(BaseSettings):
 
     jwt_secret: str = "dev-insecure-change-me"
     jwt_algorithm: str = "HS256"
-    access_token_minutes: int = 30
+    access_token_minutes: int = 60
+    refresh_token_days: int = 30
     cors_origins: str = "http://localhost:3000"
 
     encryption_key: str = ""

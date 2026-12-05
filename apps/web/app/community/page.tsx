@@ -1,10 +1,10 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
+import React, { useCallback, useEffect, useState } from "react";
 import { Alert, Avatar, Button, Card, Input, Segmented, Select, Space, Tag, Typography } from "antd";
 import { CommentOutlined, HeartOutlined, PlusOutlined, SearchOutlined, TeamOutlined, UserOutlined } from "@ant-design/icons";
 import Link from "next/link";
-import { apiFetch } from "@/src/lib/api";
+import { apiFetch, getErrorMessage } from "@/src/lib/api";
 import { useEhitApp } from "@/src/components/AppShell";
 import { ProtectedPost } from "@/src/components/ProtectedPost";
 import { t } from "@/src/lib/i18n";
@@ -45,34 +45,65 @@ export default function CommunityPage() {
   const [search, setSearch] = useState("");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [partialWarning, setPartialWarning] = useState<string | null>(null);
 
-  useEffect(() => {
+  const loadCommunity = useCallback(async () => {
     if (!member || member.role !== "member") return;
-    let active = true;
-    const load = async () => {
-      setLoading(true);
-      setError(null);
-      try {
-        const circles = await apiFetch<CircleItem[]>("/circles", { auth: true });
-        const joinedCircles = circles.filter((circle) => circle.is_joined);
-        const rows = await Promise.all(joinedCircles.map(async (circle) => ({
+    setLoading(true);
+    setError(null);
+    setPartialWarning(null);
+    try {
+      const circles = await apiFetch<CircleItem[]>("/circles", { auth: true });
+      const joinedCircles = circles.filter((circle) => circle.is_joined);
+      const settled = await Promise.allSettled(
+        joinedCircles.map(async (circle) => ({
           circle,
           posts: await apiFetch<PostItem[]>(`/circles/${circle.id}/posts`, { auth: true }),
-        })));
-        if (!active) return;
-        setJoined(joinedCircles);
-        setSelectedCircleId((current) => current && joinedCircles.some((circle) => circle.id === current) ? current : joinedCircles[0]?.id ?? null);
-        setFeed(rows.flatMap(({ circle, posts }) => posts.filter((post) => !post.parent_post_id).map((post) => ({ circle, post })))
-          .sort((a, b) => Date.parse(b.post.created_at) - Date.parse(a.post.created_at)));
-      } catch (cause) {
-        if (active) setError(cause instanceof Error ? cause.message : "Could not load community conversations.");
-      } finally {
-        if (active) setLoading(false);
+        }))
+      );
+      const loadedRows: { circle: CircleItem; posts: PostItem[] }[] = [];
+      let failedCount = 0;
+      for (const item of settled) {
+        if (item.status === "fulfilled") {
+          loadedRows.push(item.value);
+        } else {
+          failedCount += 1;
+        }
       }
-    };
-    void load();
-    return () => { active = false; };
+      setJoined(joinedCircles);
+      setSelectedCircleId((current) =>
+        current && joinedCircles.some((circle) => circle.id === current) ? current : joinedCircles[0]?.id ?? null
+      );
+      setFeed(
+        loadedRows
+          .flatMap(({ circle, posts }) =>
+            posts.filter((post) => !post.parent_post_id).map((post) => ({ circle, post }))
+          )
+          .sort((a, b) => Date.parse(b.post.created_at) - Date.parse(a.post.created_at))
+      );
+      if (failedCount > 0) {
+        setPartialWarning(
+          failedCount === joinedCircles.length
+            ? "Could not load posts from your circles right now."
+            : `${failedCount} circle(s) could not be loaded right now. Showing available conversations.`
+        );
+      }
+    } catch (cause) {
+      setError(getErrorMessage(cause, "Could not load community conversations."));
+    } finally {
+      setLoading(false);
+    }
   }, [member]);
+
+  useEffect(() => {
+    let active = true;
+    Promise.resolve().then(() => {
+      if (active) void loadCommunity();
+    });
+    return () => {
+      active = false;
+    };
+  }, [loadCommunity]);
 
   if (!member || member.role !== "member") {
     return (
@@ -124,7 +155,31 @@ export default function CommunityPage() {
         {selectedCircleId && <Link href={`/circles/${selectedCircleId}?new=1`}><Button type="primary" icon={<PlusOutlined />}>New post</Button></Link>}
         <Link href="/circles"><Button>Browse circles</Button></Link>
       </div>
-      {error && <Alert type="error" showIcon title={error} />}
+      {error && (
+        <Alert
+          type="error"
+          showIcon
+          title="Could not load community conversations"
+          description={error}
+          action={
+            <Button size="small" type="primary" loading={loading} onClick={() => void loadCommunity()}>
+              Try again
+            </Button>
+          }
+        />
+      )}
+      {!error && partialWarning && (
+        <Alert
+          type="warning"
+          showIcon
+          title={partialWarning}
+          action={
+            <Button size="small" loading={loading} onClick={() => void loadCommunity()}>
+              Retry
+            </Button>
+          }
+        />
+      )}
       {loading && <Typography.Text type="secondary">Loading conversations...</Typography.Text>}
       {!loading && !error && joined.length === 0 && (
         <Card><Typography.Text type="secondary">Join a topic circle to see conversations here.</Typography.Text><br /><Link href="/circles"><Button type="primary">Browse circles</Button></Link></Card>

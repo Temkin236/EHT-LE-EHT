@@ -33,7 +33,7 @@ import {
 import Link from "next/link";
 import { ProtectedPost } from "@/src/components/ProtectedPost";
 import { useParams } from "next/navigation";
-import { apiFetch } from "@/src/lib/api";
+import { apiFetch, getErrorMessage } from "@/src/lib/api";
 import { useEhitApp } from "@/src/components/AppShell";
 
 interface PostItem {
@@ -125,10 +125,17 @@ export default function CircleDetailPage() {
   const [handoffOpen, setHandoffOpen] = useState(false);
   const [reportTarget, setReportTarget] = useState<string | null>(null);
   const [appealTarget, setAppealTarget] = useState<string | null>(null);
+  const [loadingFeed, setLoadingFeed] = useState(false);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [composerError, setComposerError] = useState<string | null>(null);
+  const [joiningCircle, setJoiningCircle] = useState(false);
+  const [joiningSuggestedId, setJoiningSuggestedId] = useState<string | null>(null);
   const [msgApi, contextHolder] = message.useMessage();
 
   const loadPosts = useCallback(async () => {
     if (!circleId || !member) return;
+    setLoadingFeed(true);
+    setLoadError(null);
     try {
       const circles = await apiFetch<CircleItem[]>("/circles", { auth: true });
       const currentCircle = circles.find((item) => item.id === circleId);
@@ -148,7 +155,11 @@ export default function CircleDetailPage() {
         mine.filter((p) => p.circle_id === circleId && (p.status === "held_review" || p.status === "auto_hidden"))
       );
     } catch (err) {
-      msgApi.error(err instanceof Error ? err.message : "Failed to load posts.");
+      const text = getErrorMessage(err, "Failed to load circle conversations.");
+      setLoadError(text);
+      msgApi.error(text);
+    } finally {
+      setLoadingFeed(false);
     }
   }, [circleId, member, msgApi]);
 
@@ -176,11 +187,14 @@ export default function CircleDetailPage() {
   const submitPost = async (confirmSelfPii = false) => {
     if (!circleId || !body.trim()) return;
     if (postKind === "poll" && (pollOptions.length < 2 || pollOptions.some((option) => !option.trim()))) {
-      msgApi.warning("Add at least two poll choices and fill in each one.");
+      const text = "Add at least two poll choices and fill in each one.";
+      setComposerError(text);
+      msgApi.warning(text);
       return;
     }
     setSubmitting(true);
     setBlockedReason(null);
+    setComposerError(null);
     try {
       const res = await apiFetch<PostSubmitResult>(`/circles/${circleId}/posts`, {
         method: "POST",
@@ -231,7 +245,9 @@ export default function CircleDetailPage() {
       }
       loadPosts();
     } catch (err) {
-      msgApi.error(err instanceof Error ? err.message : "Failed to post.");
+      const text = getErrorMessage(err, "Failed to post.");
+      setComposerError(text);
+      msgApi.error(text);
     } finally {
       setSubmitting(false);
     }
@@ -244,9 +260,9 @@ export default function CircleDetailPage() {
         auth: true,
         body: JSON.stringify({ reaction: "support" }),
       });
-      loadPosts();
-    } catch {
-      // ignore
+      await loadPosts();
+    } catch (err) {
+      msgApi.error(getErrorMessage(err, "Could not save your reaction."));
     }
   };
 
@@ -265,17 +281,21 @@ export default function CircleDetailPage() {
     setPostKind("discussion");
     setBody("");
     setPollOptions(["", ""]);
+    setComposerError(null);
     setComposerOpen(true);
   };
 
   const joinThisCircle = async () => {
     if (!circleId) return;
+    setJoiningCircle(true);
     try {
       await apiFetch(`/circles/${circleId}/join`, { method: "POST", auth: true });
       await loadPosts();
       msgApi.success("You joined this circle.");
     } catch (err) {
-      msgApi.error(err instanceof Error ? err.message : "Could not join circle.");
+      msgApi.error(getErrorMessage(err, "Could not join circle."));
+    } finally {
+      setJoiningCircle(false);
     }
   };
 
@@ -289,7 +309,7 @@ export default function CircleDetailPage() {
       });
       await loadPosts();
     } catch (err) {
-      msgApi.error(err instanceof Error ? err.message : "Could not save your vote.");
+      msgApi.error(getErrorMessage(err, "Could not save your vote."));
     } finally {
       setVotingPostId(null);
     }
@@ -310,7 +330,7 @@ export default function CircleDetailPage() {
       msgApi.success("Private consultation request sent to a verified helper.");
       setHandoffOpen(false);
     } catch (err) {
-      msgApi.error(err instanceof Error ? err.message : "Could not send request.");
+      msgApi.error(getErrorMessage(err, "Could not send request."));
     }
   };
 
@@ -325,7 +345,7 @@ export default function CircleDetailPage() {
       msgApi.success("Report submitted to moderators.");
       setReportTarget(null);
     } catch (err) {
-      msgApi.error(err instanceof Error ? err.message : "Failed to report.");
+      msgApi.error(getErrorMessage(err, "Failed to report."));
     }
   };
 
@@ -341,7 +361,7 @@ export default function CircleDetailPage() {
       setAppealTarget(null);
       loadPosts();
     } catch (err) {
-      msgApi.error(err instanceof Error ? err.message : "Failed to appeal.");
+      msgApi.error(getErrorMessage(err, "Failed to appeal."));
     }
   };
 
@@ -437,7 +457,7 @@ export default function CircleDetailPage() {
         <Space orientation="vertical" size={12}>
           <Typography.Title level={3} style={{ margin: 0 }}>{circle.titles[lang] || circle.titles.en}</Typography.Title>
           <Typography.Text>Join this circle to read posts, ask questions, and vote in polls.</Typography.Text>
-          <Button type="primary" onClick={joinThisCircle}>Join circle</Button>
+          <Button type="primary" loading={joiningCircle} onClick={() => void joinThisCircle()}>Join circle</Button>
           <Link href="/circles"><Button>Browse other circles</Button></Link>
         </Space>
       </Card>
@@ -451,6 +471,24 @@ export default function CircleDetailPage() {
         <Link href="/circles"><Button type="text" icon={<ArrowLeftOutlined />}>Circles</Button></Link>
         <Tag color="purple">Private circle</Tag>
       </div>
+      {loadError && (
+        <Alert
+          type="error"
+          showIcon
+          title="Could not load this circle"
+          description={loadError}
+          action={
+            <Space>
+              <Button size="small" type="primary" loading={loadingFeed} onClick={() => void loadPosts()}>
+                Try again
+              </Button>
+              <Link href="/circles">
+                <Button size="small">All circles</Button>
+              </Link>
+            </Space>
+          }
+        />
+      )}
       <div className="circle-feed-intro">
         <Typography.Title level={2} style={{ margin: 0 }}>{circle?.titles[lang] || circle?.titles.en || "Community conversations"}</Typography.Title>
         <Typography.Text type="secondary">{circle?.descriptions[lang] || circle?.descriptions.en || "Share safely under your anonymous handle."}</Typography.Text>
@@ -526,10 +564,18 @@ export default function CircleDetailPage() {
                   {!sc.is_joined && (
                     <Button
                       size="small"
+                      loading={joiningSuggestedId === sc.id}
                       onClick={async () => {
-                        await apiFetch(`/circles/${sc.id}/join`, { method: "POST", auth: true });
-                        setSuggestedCircles((prev) => prev.map((x) => (x.id === sc.id ? { ...x, is_joined: true } : x)));
-                        msgApi.success(`Joined ${sc.title}`);
+                        setJoiningSuggestedId(sc.id);
+                        try {
+                          await apiFetch(`/circles/${sc.id}/join`, { method: "POST", auth: true });
+                          setSuggestedCircles((prev) => prev.map((x) => (x.id === sc.id ? { ...x, is_joined: true } : x)));
+                          msgApi.success(`Joined ${sc.title}`);
+                        } catch (err) {
+                          msgApi.error(getErrorMessage(err, "Could not join suggested circle."));
+                        } finally {
+                          setJoiningSuggestedId(null);
+                        }
                       }}
                     >
                       Join
@@ -585,6 +631,9 @@ export default function CircleDetailPage() {
             title="Pause before you share"
             description="Names, phone numbers, usernames, workplaces, and locations can reveal who you are. Keep original details in private evidence and share a safer version here. Another member can still photograph or screenshot a visible post."
           />
+          {composerError && (
+            <Alert type="error" showIcon closable onClose={() => setComposerError(null)} title={composerError} />
+          )}
           <Input.TextArea
             rows={postKind === "discussion" ? 5 : 3}
             maxLength={3000}
@@ -668,8 +717,11 @@ export default function CircleDetailPage() {
       />
 
       <div className="circle-feed-list">
+        {loadingFeed && posts.length === 0 && !loadError && (
+          <Card><Typography.Text type="secondary">Loading circle conversations...</Typography.Text></Card>
+        )}
         {visiblePosts.map((post) => renderPost(post))}
-        {visiblePosts.length === 0 && (
+        {!loadingFeed && !loadError && visiblePosts.length === 0 && (
           <Card><Typography.Text type="secondary">No posts match yet. Start a conversation or try another filter.</Typography.Text></Card>
         )}
       </div>

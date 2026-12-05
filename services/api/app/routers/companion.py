@@ -33,5 +33,6 @@ def companion_chat(
         referrals=result.referrals,
         limitations_notice=result.limitations_notice,
         model_used=result.model_used,
+        language=result.language,
     )
 

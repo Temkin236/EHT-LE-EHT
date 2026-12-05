@@ -24,6 +24,7 @@ export interface CompanionMessage {
 
 const KEYS = {
   token: "ehit_session_token",
+  refreshToken: "ehit_refresh_token",
   member: "ehit_session_member",
   language: "ehit_language",
   languagePicked: "ehit_language_picked",
@@ -59,6 +60,10 @@ export function getStoredToken(): string | null {
   return safeGet(KEYS.token);
 }
 
+export function getStoredRefreshToken(): string | null {
+  return safeGet(KEYS.refreshToken);
+}
+
 export function getStoredMember(): StoredMember | null {
   const raw = safeGet(KEYS.member);
   if (!raw) return null;
@@ -69,14 +74,22 @@ export function getStoredMember(): StoredMember | null {
   }
 }
 
-export function saveSession(token: string, member: StoredMember): void {
+export function saveSession(token: string, member: StoredMember, refreshToken?: string | null): void {
   safeSet(KEYS.token, token);
   safeSet(KEYS.member, JSON.stringify(member));
+  if (refreshToken) {
+    safeSet(KEYS.refreshToken, refreshToken);
+  } else if (refreshToken === null) {
+    if (typeof window !== "undefined") {
+      window.localStorage.removeItem(KEYS.refreshToken);
+    }
+  }
 }
 
 export function clearSessionOnly(): void {
   if (typeof window === "undefined") return;
   window.localStorage.removeItem(KEYS.token);
+  window.localStorage.removeItem(KEYS.refreshToken);
   window.localStorage.removeItem(KEYS.member);
 }
 

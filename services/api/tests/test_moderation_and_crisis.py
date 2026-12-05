@@ -267,3 +267,116 @@ class ModerationAndCompanionTests(ApiTestCase):
         self.assertEqual(body["cells"][0]["abuse_type"], "blackmail")
         self.assertEqual(body["cells"][0]["distinct_members"], 10)
 
+    def test_companion_matches_and_preserves_all_five_languages(self) -> None:
+        session = self.register_fayda_member("FAYDA-LANG-5")
+        headers = {"Authorization": f"Bearer {session['access_token']}"}
+
+        # Even if UI sends language='en', starting in Amharic replies in Amharic and preserves it on short follow-ups
+        am_first = self.client.post(
+            "/companion/chat",
+            headers=headers,
+            json={"message": "ሰላም እህቴ ደህና ነሽ?", "language": "en"},
+        )
+        self.assertEqual(am_first.status_code, 200, am_first.text)
+        self.assertEqual(am_first.json()["language"], "am")
+        self.assertRegex(am_first.json()["reply"], r"[\u1200-\u137F]")
+
+        am_followup = self.client.post(
+            "/companion/chat",
+            headers=headers,
+            json={
+                "message": "ok",
+                "language": "en",
+                "history": [
+                    {"role": "user", "text": "ሰላም እህቴ"},
+                    {"role": "assistant", "text": am_first.json()["reply"]},
+                ],
+            },
+        )
+        self.assertEqual(am_followup.status_code, 200, am_followup.text)
+        self.assertEqual(am_followup.json()["language"], "am")
+
+        # Starting in Afaan Oromoo (even with UI language='am') replies in Afaan Oromoo and preserves it
+        om_first = self.client.post(
+            "/companion/chat",
+            headers=headers,
+            json={"message": "Akkam obboleettii koo, nagaa keetii?", "language": "am"},
+        )
+        self.assertEqual(om_first.status_code, 200, om_first.text)
+        self.assertEqual(om_first.json()["language"], "om")
+        self.assertIn("obboleettii", om_first.json()["reply"].lower())
+
+        om_followup = self.client.post(
+            "/companion/chat",
+            headers=headers,
+            json={
+                "message": "123?",
+                "language": "am",
+                "history": [
+                    {"role": "user", "text": "Akkam obboleettii koo"},
+                    {"role": "assistant", "text": om_first.json()["reply"]},
+                ],
+            },
+        )
+        self.assertEqual(om_followup.status_code, 200, om_followup.text)
+        self.assertEqual(om_followup.json()["language"], "om")
+
+        # Tigrinya, Somali, and English
+        ti_resp = self.client.post(
+            "/companion/chat",
+            headers=headers,
+            json={"message": "ከመይ ኣለኺ ሓብተይ?", "language": "en"},
+        )
+        self.assertEqual(ti_resp.status_code, 200, ti_resp.text)
+        self.assertEqual(ti_resp.json()["language"], "ti")
+        self.assertIn("ሓብተይ", ti_resp.json()["reply"])
+
+        so_resp = self.client.post(
+            "/companion/chat",
+            headers=headers,
+            json={"message": "Salaan walaal, sidee tahay?", "language": "am"},
+        )
+        self.assertEqual(so_resp.status_code, 200, so_resp.text)
+        self.assertEqual(so_resp.json()["language"], "so")
+        self.assertIn("walaal", so_resp.json()["reply"].lower())
+
+        en_resp = self.client.post(
+            "/companion/chat",
+            headers=headers,
+            json={"message": "Hello sister, how are you?", "language": "am"},
+        )
+        self.assertEqual(en_resp.status_code, 200, en_resp.text)
+        self.assertEqual(en_resp.json()["language"], "en")
+
+        # Verify LLM prompt receives strict target language instruction when API key is configured
+        captured_instructions: list[str] = []
+
+        def fake_structured_json(**kwargs):
+            captured_instructions.append(kwargs["system_instruction"])
+            from app.services.companion import CompanionStructuredReply
+            return (
+                CompanionStructuredReply(
+                    reply="Akkam obboleettii koo, ani asuma si waliin jira.",
+                    safe_steps=[],
+                    cited_guidance_ids=[],
+                    needs_helplines=False,
+                ),
+                "mock-gemini",
+            )
+
+        os.environ["GEMINI_API_KEY"] = "fake-key-for-lang-test"
+        get_settings.cache_clear()
+        try:
+            with patch("app.services.companion.generate_structured_json", side_effect=fake_structured_json):
+                llm_om = self.client.post(
+                    "/companion/chat",
+                    headers=headers,
+                    json={"message": "Namni tokko suuraa koo maxxansa jedhee na doorsisaa jira", "language": "en"},
+                )
+                self.assertEqual(llm_om.status_code, 200, llm_om.text)
+                self.assertEqual(llm_om.json()["language"], "om")
+                self.assertIn("Afaan Oromoo", captured_instructions[0])
+        finally:
+            os.environ["GEMINI_API_KEY"] = ""
+            get_settings.cache_clear()
+

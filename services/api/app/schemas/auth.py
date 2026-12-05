@@ -40,6 +40,22 @@ class StaffLoginRequest(BaseModel):
     secret: str = Field(min_length=4, max_length=128)
 
 
+class RefreshTokenRequest(BaseModel):
+    refresh_token: str = Field(min_length=16, max_length=256)
+
+
+class MemberLoginRequest(BaseModel):
+    handle: str = Field(min_length=2, max_length=64)
+    recovery_code: str = Field(min_length=6, max_length=128)
+
+
+class FaydaSandboxLoginRequest(BaseModel):
+    fayda_id: str = Field(min_length=4, max_length=64)
+    selfie_confirmed: bool
+    selfie_liveness_score: float = Field(ge=0.0, le=1.0)
+    eligible_woman_or_girl: bool = True
+
+
 class MemberPublicProfile(BaseModel):
     id: str
     handle: str
@@ -51,8 +67,15 @@ class MemberPublicProfile(BaseModel):
 
 class AuthSessionResponse(BaseModel):
     access_token: str
+    refresh_token: Optional[str] = None
+    recovery_code: Optional[str] = None
     token_type: str = "bearer"
     member: MemberPublicProfile
+
+
+class RecoveryCodeResponse(BaseModel):
+    handle: str
+    recovery_code: str
 
 
 class MemberExportResponse(BaseModel):

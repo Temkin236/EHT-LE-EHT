@@ -2,6 +2,11 @@
 
 from __future__ import annotations
 
+from datetime import datetime, timedelta, timezone
+
+from sqlalchemy import select
+
+from app.db.models import Post
 from tests.base_case import ApiTestCase
 
 
@@ -80,3 +85,34 @@ class PollPostTests(ApiTestCase):
             json={"kind": "poll", "body": "Choose one", "poll_options": ["Same", "same"]},
         )
         self.assertEqual(invalid.status_code, 400)
+
+    def test_expired_parent_and_reply_purge_does_not_fail_list_circles(self) -> None:
+        session = self.register_fayda_member("FAYDA-POLL-1004")
+        headers = {"Authorization": f"Bearer {session['access_token']}"}
+        circle_id = self.client.get("/circles", headers=headers).json()[0]["id"]
+        self.client.post(f"/circles/{circle_id}/join", headers=headers)
+
+        parent_resp = self.client.post(
+            f"/circles/{circle_id}/posts",
+            headers=headers,
+            json={"kind": "question", "body": "How do I save screenshots safely?", "disappear_after_hours": 1},
+        )
+        self.assertEqual(parent_resp.status_code, 200, parent_resp.text)
+        parent_id = parent_resp.json()["post"]["id"]
+
+        reply_resp = self.client.post(
+            f"/circles/{circle_id}/posts",
+            headers=headers,
+            json={"body": "Keep them in your encrypted device vault.", "parent_post_id": parent_id, "disappear_after_hours": 1},
+        )
+        self.assertEqual(reply_resp.status_code, 200, reply_resp.text)
+
+        past = datetime.now(timezone.utc) - timedelta(hours=2)
+        with self.TestingSession() as db:
+            for post in db.scalars(select(Post)).all():
+                post.expires_at = past
+            db.commit()
+
+        circles_resp = self.client.get("/circles", headers=headers)
+        self.assertEqual(circles_resp.status_code, 200, circles_resp.text)
+        self.assertEqual(circles_resp.json()[0]["post_count"], 0)

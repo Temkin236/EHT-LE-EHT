@@ -4,7 +4,7 @@ import React, { useCallback, useEffect, useState } from "react";
 import { Alert, Button, Card, Space, Tag, Typography, message } from "antd";
 import { AuditOutlined, CheckOutlined, CloseOutlined, ExclamationCircleOutlined } from "@ant-design/icons";
 import Link from "next/link";
-import { apiFetch } from "@/src/lib/api";
+import { apiFetch, getErrorMessage } from "@/src/lib/api";
 import { useEhitApp } from "@/src/components/AppShell";
 
 interface QueueItem {
@@ -40,11 +40,13 @@ export default function ModeratorPage() {
   const [queue, setQueue] = useState<QueueItem[]>([]);
   const [logs, setLogs] = useState<AuditEntry[]>([]);
   const [loading, setLoading] = useState(false);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [msgApi, contextHolder] = message.useMessage();
 
   const loadData = useCallback(async () => {
     if (!member) return;
     setLoading(true);
+    setLoadError(null);
     try {
       const q = await apiFetch<QueueItem[]>("/moderation/queue", { auth: true });
       setQueue(q);
@@ -53,7 +55,9 @@ export default function ModeratorPage() {
         setLogs(l);
       }
     } catch (err) {
-      msgApi.error(err instanceof Error ? err.message : "Unable to load review queue.");
+      const text = getErrorMessage(err, "Unable to load review queue.");
+      setLoadError(text);
+      msgApi.error(text);
     } finally {
       setLoading(false);
     }
@@ -79,7 +83,7 @@ export default function ModeratorPage() {
       msgApi.success(`Recorded moderator action: ${action}`);
       loadData();
     } catch (err) {
-      msgApi.error(err instanceof Error ? err.message : "Action failed.");
+      msgApi.error(getErrorMessage(err, "Action failed."));
     }
   };
 
@@ -111,7 +115,23 @@ export default function ModeratorPage() {
         description="Privacy isolation (FR-9.1 / FR-11.7): Reviewers see content, AI reason, severity, and report counts only — never member identities or verification records."
       />
 
-      {queue.length === 0 ? (
+      {loadError && (
+        <Alert
+          type="error"
+          showIcon
+          title="Could not load review queue"
+          description={loadError}
+          action={
+            <Button size="small" type="primary" loading={loading} onClick={() => void loadData()}>
+              Try again
+            </Button>
+          }
+        />
+      )}
+
+      {loading && queue.length === 0 && !loadError ? (
+        <Card><Typography.Text type="secondary">Loading review queue...</Typography.Text></Card>
+      ) : !loadError && queue.length === 0 ? (
         <Card><Typography.Text type="secondary">Review queue is currently clear.</Typography.Text></Card>
       ) : (
         queue.map((item) => (

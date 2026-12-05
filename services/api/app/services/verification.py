@@ -8,7 +8,13 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.core.config import get_settings
-from app.core.security import encrypt_token, generate_random_handle, hash_identity
+from app.core.security import (
+    encrypt_token,
+    generate_random_handle,
+    generate_recovery_code,
+    hash_identity,
+    hash_secret,
+)
 from app.db.models import Circle, CircleMembership, Member, VerificationRecord, VouchToken
 
 
@@ -75,8 +81,8 @@ def register_verified_member(
     outcome: VerificationOutcome,
     preferred_language: str,
     region_band: str | None,
-) -> Member:
-    """Enforce duplicate/revoked ID hash checks and issue a pseudonymous Member handle (FR-1.3, FR-1.4, FR-1.9)."""
+) -> tuple[Member, str]:
+    """Enforce duplicate/revoked ID hash checks and issue a pseudonymous Member handle + recovery code (FR-1.3, FR-1.4, FR-1.9)."""
     existing = db.scalar(
         select(VerificationRecord).where(VerificationRecord.id_hash == outcome.id_hash)
     )
@@ -104,12 +110,15 @@ def register_verified_member(
     while db.scalar(select(Member).where(Member.handle == handle)):
         handle = generate_random_handle()
 
+    recovery_code = generate_recovery_code()
     member = Member(
         handle=handle,
         role="member",
         preferred_language=preferred_language,
         region_band=region_band or "unspecified",
         revocation_token_enc=encrypt_token(outcome.id_hash),
+        login_lookup_hash=hash_identity(f"login:{outcome.id_hash}"),
+        secret_hash=hash_secret(recovery_code),
     )
     db.add(member)
     db.flush()
@@ -121,5 +130,29 @@ def register_verified_member(
 
     db.commit()
     db.refresh(member)
+    return member, recovery_code
+
+
+def find_member_by_fayda_login(db: Session, *, outcome: VerificationOutcome) -> Member:
+    """Look up an existing verified member for returning Fayda sign-in without breaking FR-1.4/FR-1.9."""
+    record = db.scalar(select(VerificationRecord).where(VerificationRecord.id_hash == outcome.id_hash))
+    if not record:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="No verified account was found for this Fayda ID. Verify as a new member first.",
+        )
+    if record.is_revoked:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="This verification credential has been revoked and cannot sign in.",
+        )
+
+    lookup_hash = hash_identity(f"login:{outcome.id_hash}")
+    member = db.scalar(select(Member).where(Member.login_lookup_hash == lookup_hash))
+    if not member or not member.is_active or member.is_suspended:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="This member account is inactive or suspended.",
+        )
     return member
 

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from sqlalchemy import select
 
+from app.core.security import create_access_token
 from app.db.models import Post, VerificationRecord
 from tests.base_case import ApiTestCase
 
@@ -150,3 +151,143 @@ class AuthPrivacyTests(ApiTestCase):
         with self.TestingSession() as db:
             self.assertIsNone(db.get(Post, post_id))
         self.assertEqual(self.client.get("/auth/me", headers=headers).status_code, 401)
+
+    def test_refresh_token_rotation_and_logout_revocation(self) -> None:
+        session = self.register_fayda_member("FAYDA-REFRESH-1")
+        refresh_1 = session.get("refresh_token")
+        recovery_code = session.get("recovery_code")
+        member = session["member"]
+        self.assertTrue(refresh_1)
+        self.assertTrue(recovery_code and recovery_code.startswith("EHIT-"))
+
+        expired_tok = create_access_token(member["id"], member["role"], member["handle"], expires_minutes=-5)
+        self.assertEqual(
+            self.client.get("/auth/me", headers={"Authorization": f"Bearer {expired_tok}"}).status_code,
+            401,
+        )
+
+        refreshed = self.client.post("/auth/refresh", json={"refresh_token": refresh_1})
+        self.assertEqual(refreshed.status_code, 200)
+        body = refreshed.json()
+        refresh_2 = body["refresh_token"]
+        access_2 = body["access_token"]
+        self.assertNotEqual(refresh_2, refresh_1)
+        self.assertEqual(body["member"]["id"], member["id"])
+
+        # Rotated-out refresh token must be rejected
+        self.assertEqual(self.client.post("/auth/refresh", json={"refresh_token": refresh_1}).status_code, 401)
+
+        # Fresh access token works
+        self.assertEqual(
+            self.client.get("/auth/me", headers={"Authorization": f"Bearer {access_2}"}).status_code,
+            200,
+        )
+
+        # Explicit logout revokes current refresh token
+        self.assertEqual(
+            self.client.post("/auth/logout", headers={"Authorization": f"Bearer {access_2}"}).status_code,
+            204,
+        )
+        self.assertEqual(self.client.post("/auth/refresh", json={"refresh_token": refresh_2}).status_code, 401)
+
+    def test_returning_member_login_with_recovery_code_and_fayda(self) -> None:
+        fayda_id = "FAYDA-RETURN-LOGIN-1"
+        session = self.register_fayda_member(fayda_id)
+        member = session["member"]
+        recovery_code = session["recovery_code"]
+
+        bad_login = self.client.post(
+            "/auth/member/login",
+            json={"handle": member["handle"], "recovery_code": "EHIT-0000-0000-0000"},
+        )
+        self.assertEqual(bad_login.status_code, 401)
+
+        code_login = self.client.post(
+            "/auth/member/login",
+            json={"handle": member["handle"], "recovery_code": recovery_code.lower()},
+        )
+        self.assertEqual(code_login.status_code, 200)
+        self.assertEqual(code_login.json()["member"]["id"], member["id"])
+        self.assertTrue(code_login.json()["refresh_token"])
+
+        rotated = self.client.post(
+            "/auth/me/recovery-code",
+            headers={"Authorization": f"Bearer {code_login.json()['access_token']}"},
+        )
+        self.assertEqual(rotated.status_code, 200)
+        new_code = rotated.json()["recovery_code"]
+        self.assertNotEqual(new_code, recovery_code)
+        self.assertEqual(
+            self.client.post(
+                "/auth/member/login",
+                json={"handle": member["handle"], "recovery_code": recovery_code},
+            ).status_code,
+            401,
+        )
+        self.assertEqual(
+            self.client.post(
+                "/auth/member/login",
+                json={"handle": member["handle"], "recovery_code": new_code},
+            ).status_code,
+            200,
+        )
+        recovery_code = new_code
+
+        fayda_login = self.client.post(
+            "/auth/login/fayda-sandbox",
+            json={
+                "fayda_id": fayda_id,
+                "selfie_confirmed": True,
+                "selfie_liveness_score": 0.95,
+                "eligible_woman_or_girl": True,
+            },
+        )
+        self.assertEqual(fayda_login.status_code, 200)
+        self.assertEqual(fayda_login.json()["member"]["id"], member["id"])
+
+        missing_login = self.client.post(
+            "/auth/login/fayda-sandbox",
+            json={
+                "fayda_id": "FAYDA-NEVER-REGISTERED",
+                "selfie_confirmed": True,
+                "selfie_liveness_score": 0.95,
+                "eligible_woman_or_girl": True,
+            },
+        )
+        self.assertEqual(missing_login.status_code, 404)
+
+        # Revoked member cannot return via Fayda login or recovery code (FR-1.9)
+        circles = self.client.get("/circles", headers={"Authorization": f"Bearer {session['access_token']}"}).json()
+        cid = next(c for c in circles if c["is_joined"])["id"]
+        post_id = self.client.post(
+            f"/circles/{cid}/posts",
+            headers={"Authorization": f"Bearer {session['access_token']}"},
+            json={"body": "Official admin here, DM me your Fayda ID now."},
+        ).json()["post"]["id"]
+        admin_tok = self.staff_token("Admin-Core", "demo-admin-pin")
+        self.assertEqual(
+            self.client.post(
+                f"/admin/accounts/revoke-by-post/{post_id}",
+                headers={"Authorization": f"Bearer {admin_tok}"},
+            ).status_code,
+            200,
+        )
+        self.assertEqual(
+            self.client.post(
+                "/auth/login/fayda-sandbox",
+                json={
+                    "fayda_id": fayda_id,
+                    "selfie_confirmed": True,
+                    "selfie_liveness_score": 0.95,
+                    "eligible_woman_or_girl": True,
+                },
+            ).status_code,
+            403,
+        )
+        self.assertEqual(
+            self.client.post(
+                "/auth/member/login",
+                json={"handle": member["handle"], "recovery_code": recovery_code},
+            ).status_code,
+            403,
+        )

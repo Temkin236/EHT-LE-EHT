@@ -2,9 +2,9 @@
 
 import React, { useEffect, useState } from "react";
 import { Alert, Button, Card, Divider, Input, Modal, Select, Space, Switch, Typography, message } from "antd";
-import { DeleteOutlined, DownloadOutlined, LockOutlined, SettingOutlined } from "@ant-design/icons";
+import { CopyOutlined, DeleteOutlined, DownloadOutlined, KeyOutlined, LockOutlined, SettingOutlined } from "@ant-design/icons";
 import Link from "next/link";
-import { apiFetch } from "@/src/lib/api";
+import { apiFetch, getErrorMessage } from "@/src/lib/api";
 import { deleteEvidenceVault } from "@/src/lib/evidence-vault";
 import { useEhitApp } from "@/src/components/AppShell";
 import { PrivacyGuardEnrollment } from "@/src/components/PrivacyGuard";
@@ -29,6 +29,8 @@ export default function SettingsPage() {
   const [pgDecoy, setPgDecoy] = useState<"calculator" | "notes">("calculator");
   const [pgLowFps, setPgLowFps] = useState(false);
   const [confirmDeleteOpen, setConfirmDeleteOpen] = useState(false);
+  const [rotatingCode, setRotatingCode] = useState(false);
+  const [newRecoveryCode, setNewRecoveryCode] = useState<string | null>(null);
   const [msgApi, contextHolder] = message.useMessage();
 
   useEffect(() => {
@@ -50,9 +52,13 @@ export default function SettingsPage() {
   }, []);
 
   const saveDisguise = (nextEnabled: boolean, nextPin: string) => {
+    if (nextPin.trim().length < 4) {
+      msgApi.warning("Secret PIN must be at least 4 characters.");
+      return;
+    }
     setDisguised(nextEnabled);
-    setPin(nextPin);
-    setDisguisedConfig(nextEnabled, nextPin);
+    setPin(nextPin.trim());
+    setDisguisedConfig(nextEnabled, nextPin.trim());
     refreshMember();
     msgApi.success("Disguised mode preferences updated.");
   };
@@ -68,8 +74,30 @@ export default function SettingsPage() {
       a.click();
       URL.revokeObjectURL(url);
     } catch (err) {
-      msgApi.error(err instanceof Error ? err.message : "Export failed.");
+      msgApi.error(getErrorMessage(err, "Export failed."));
     }
+  };
+
+  const generateRecoveryCode = async () => {
+    setRotatingCode(true);
+    try {
+      const res = await apiFetch<{ handle: string; recovery_code: string }>("/auth/me/recovery-code", {
+        method: "POST",
+        auth: true,
+      });
+      setNewRecoveryCode(res.recovery_code);
+      msgApi.success("Generated a new recovery code. Save it somewhere safe.");
+    } catch (err) {
+      msgApi.error(getErrorMessage(err, "Could not generate a recovery code."));
+    } finally {
+      setRotatingCode(false);
+    }
+  };
+
+  const copyRecoveryDetails = async () => {
+    if (!member || !newRecoveryCode || typeof navigator === "undefined" || !navigator.clipboard) return;
+    await navigator.clipboard.writeText(`Handle: ${member.handle}\nRecovery Code: ${newRecoveryCode}`);
+    msgApi.success("Handle and recovery code copied.");
   };
 
   const deleteAccount = async () => {
@@ -88,7 +116,7 @@ export default function SettingsPage() {
       if (vaultDeleted) msgApi.success("Account, posts, and this device's evidence vault deleted.");
       else msgApi.warning("Server account deleted. This browser could not remove its encrypted vault; clear this site's browser data.");
     } catch (err) {
-      msgApi.error(err instanceof Error ? err.message : "Delete failed.");
+      msgApi.error(getErrorMessage(err, "Delete failed."));
     }
   };
 
@@ -194,6 +222,44 @@ export default function SettingsPage() {
           <PrivacyGuardEnrollment onEnrolled={() => refreshMember()} />
         </Space>
       </Card>
+
+      {member && member.role === "member" && (
+        <Card title={<><KeyOutlined /> Returning Sign-In & Recovery Code</>}>
+          <Space orientation="vertical" size={12} style={{ width: "100%" }}>
+            <Typography.Text type="secondary">
+              Your anonymous handle is <Typography.Text code>{member.handle}</Typography.Text>. Generate a
+              recovery code here if you created your account earlier or want to replace your old code.
+            </Typography.Text>
+            {newRecoveryCode && (
+              <Alert
+                type="success"
+                showIcon
+                title="Save This Recovery Code Now"
+                description={
+                  <Space orientation="vertical" size={4}>
+                    <Typography.Text>
+                      Handle: <Typography.Text code>{member.handle}</Typography.Text>
+                    </Typography.Text>
+                    <Typography.Text>
+                      Recovery Code: <Typography.Text code>{newRecoveryCode}</Typography.Text>
+                    </Typography.Text>
+                  </Space>
+                }
+              />
+            )}
+            <Space wrap>
+              <Button icon={<KeyOutlined />} loading={rotatingCode} onClick={generateRecoveryCode}>
+                {newRecoveryCode ? "Rotate Recovery Code" : "Generate Recovery Code"}
+              </Button>
+              {newRecoveryCode && (
+                <Button icon={<CopyOutlined />} onClick={copyRecoveryDetails}>
+                  Copy Handle & Code
+                </Button>
+              )}
+            </Space>
+          </Space>
+        </Card>
+      )}
 
       {member && (
         <Card title="Your Data & Account Deletion (FR-1.5, PR-3)">

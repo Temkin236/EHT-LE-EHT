@@ -7,12 +7,12 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Generator
 
-from sqlalchemy import create_engine, select
+from sqlalchemy import create_engine, inspect, select, text
 from sqlalchemy.engine import Engine
 from sqlalchemy.orm import Session, sessionmaker
 
 from app.core.config import REPO_ROOT, get_settings
-from app.core.security import hash_secret
+from app.core.security import decrypt_token, hash_identity, hash_secret
 from app.db.base import Base
 from app.db.models import (
     AnalyticsEvent,
@@ -155,9 +155,59 @@ def get_db() -> Generator[Session, None, None]:
         db.close()
 
 
+def _ensure_post_columns(db: Session) -> None:
+    """Backfill poll/question columns on pre-migration dev databases so /circles never 500s."""
+    bind = db.get_bind()
+    inspector = inspect(bind)
+    if "posts" not in inspector.get_table_names():
+        return
+    cols = {col["name"] for col in inspector.get_columns("posts")}
+    if "kind" not in cols:
+        db.execute(text("ALTER TABLE posts ADD COLUMN kind VARCHAR(16) NOT NULL DEFAULT 'discussion'"))
+    if "poll_options" not in cols:
+        json_type = "JSON" if bind.dialect.name == "sqlite" else "JSONB"
+        db.execute(text(f"ALTER TABLE posts ADD COLUMN poll_options {json_type}"))
+    db.commit()
+
+
+def _ensure_member_columns(db: Session) -> None:
+    """Backfill auth/session columns on pre-migration dev DBs and populate login lookup hashes."""
+    bind = db.get_bind()
+    inspector = inspect(bind)
+    if "members" not in inspector.get_table_names():
+        return
+    cols = {col["name"] for col in inspector.get_columns("members")}
+    ts_type = "DATETIME" if bind.dialect.name == "sqlite" else "TIMESTAMP WITH TIME ZONE"
+    if "login_lookup_hash" not in cols:
+        db.execute(text("ALTER TABLE members ADD COLUMN login_lookup_hash VARCHAR(64)"))
+    if "refresh_token_hash" not in cols:
+        db.execute(text("ALTER TABLE members ADD COLUMN refresh_token_hash VARCHAR(64)"))
+    if "refresh_expires_at" not in cols:
+        db.execute(text(f"ALTER TABLE members ADD COLUMN refresh_expires_at {ts_type}"))
+    db.commit()
+
+    # Populate blinded login_lookup_hash for existing verified members so Fayda returning login works immediately.
+    legacy_members = db.scalars(
+        select(Member).where(
+            Member.login_lookup_hash.is_(None),
+            Member.revocation_token_enc.is_not(None),
+        )
+    ).all()
+    for member in legacy_members:
+        try:
+            id_hash = decrypt_token(member.revocation_token_enc or "")
+            member.login_lookup_hash = hash_identity(f"login:{id_hash}")
+        except Exception:
+            continue
+    if legacy_members:
+        db.commit()
+
+
 def init_db_and_seed(db: Session, *, seed_demo_analytics: bool = False) -> None:
     """Create schema if needed and populate GREEN referrals, vetted guidance, and topic circles."""
     Base.metadata.create_all(bind=db.get_bind())
+    _ensure_post_columns(db)
+    _ensure_member_columns(db)
 
     # 1. Seed GREEN referral directory
     referrals_path = REPO_ROOT / "data" / "vetted" / "referrals.json"

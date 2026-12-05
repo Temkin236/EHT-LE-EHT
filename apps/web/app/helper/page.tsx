@@ -4,7 +4,7 @@ import React, { useCallback, useEffect, useState } from "react";
 import { Alert, Button, Card, Input, Space, Tag, Typography, message } from "antd";
 import { SafetyCertificateOutlined } from "@ant-design/icons";
 import Link from "next/link";
-import { apiFetch } from "@/src/lib/api";
+import { apiFetch, getErrorMessage } from "@/src/lib/api";
 import { useEhitApp } from "@/src/components/AppShell";
 
 interface ConsultationItem {
@@ -23,15 +23,23 @@ export default function HelperPage() {
   const { member } = useEhitApp();
   const [items, setItems] = useState<ConsultationItem[]>([]);
   const [replies, setReplies] = useState<Record<string, string>>({});
+  const [loading, setLoading] = useState(false);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [msgApi, contextHolder] = message.useMessage();
 
   const loadQueue = useCallback(async () => {
     if (!member) return;
+    setLoading(true);
+    setLoadError(null);
     try {
       const data = await apiFetch<ConsultationItem[]>("/helpers/consultations", { auth: true });
       setItems(data);
     } catch (err) {
-      msgApi.error(err instanceof Error ? err.message : "Could not load consultations.");
+      const text = getErrorMessage(err, "Could not load consultations.");
+      setLoadError(text);
+      msgApi.error(text);
+    } finally {
+      setLoading(false);
     }
   }, [member, msgApi]);
 
@@ -58,7 +66,7 @@ export default function HelperPage() {
       setReplies((prev) => ({ ...prev, [id]: "" }));
       loadQueue();
     } catch (err) {
-      msgApi.error(err instanceof Error ? err.message : "Failed to send response.");
+      msgApi.error(getErrorMessage(err, "Failed to send response."));
     }
   };
 
@@ -77,15 +85,33 @@ export default function HelperPage() {
   return (
     <Space orientation="vertical" size={16} style={{ width: "100%" }}>
       {contextHolder}
-      <Typography.Title level={3} style={{ margin: 0 }}>
-        <SafetyCertificateOutlined /> Consented Helper Consultations
-      </Typography.Title>
+      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 8 }}>
+        <Typography.Title level={3} style={{ margin: 0 }}>
+          <SafetyCertificateOutlined /> Consented Helper Consultations
+        </Typography.Title>
+        <Button onClick={() => void loadQueue()} loading={loading}>Refresh</Button>
+      </div>
       <Alert
         type="info"
         showIcon
         description="You see only what the member explicitly opted in to share (FR-4.6, FR-11.3). All queue views and replies are audit logged (FR-11.10)."
       />
-      {items.length === 0 ? (
+      {loadError && (
+        <Alert
+          type="error"
+          showIcon
+          title="Could not load consultations"
+          description={loadError}
+          action={
+            <Button size="small" type="primary" loading={loading} onClick={() => void loadQueue()}>
+              Try again
+            </Button>
+          }
+        />
+      )}
+      {loading && items.length === 0 && !loadError ? (
+        <Card><Typography.Text type="secondary">Loading consultations...</Typography.Text></Card>
+      ) : !loadError && items.length === 0 ? (
         <Card><Typography.Text type="secondary">No open consultation requests.</Typography.Text></Card>
       ) : (
         items.map((c) => (

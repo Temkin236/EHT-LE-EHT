@@ -55,11 +55,19 @@ _CRISIS_TITLES = {
 
 def _purge_expired_posts(db: Session) -> None:
     now = datetime.now(timezone.utc)
-    expired = db.scalars(select(Post).where(Post.expires_at.is_not(None), Post.expires_at <= now)).all()
-    if expired:
-        for post in expired:
-            db.delete(post)
-        db.commit()
+    expired_ids = list(
+        db.scalars(select(Post.id).where(Post.expires_at.is_not(None), Post.expires_at <= now)).all()
+    )
+    if not expired_ids:
+        return
+    # Delete replies before parents and delete dependent rows explicitly so SQLite and Postgres
+    # cascade cleanly without ORM StaleDataError when parent and child expire together.
+    expired_posts = db.scalars(select(Post).where(Post.id.in_(expired_ids))).all()
+    ordered = sorted(expired_posts, key=lambda p: 0 if p.parent_post_id else 1)
+    for post in ordered:
+        db.delete(post)
+        db.flush()
+    db.commit()
 
 
 def _reaction_counts(db: Session, post_id: str) -> dict[str, int]:
@@ -253,17 +261,22 @@ def match_circles_endpoint(
         preferred_language=lang,
         confirm_self_pii=True,
     )
+    response_lang = (
+        eval_result.language
+        if eval_result.language in ("am", "om", "ti", "so", "en")
+        else lang
+    )
     suggested = _build_circle_suggestions(
         db,
         member_id=member.id,
         slugs=eval_result.suggested_circle_slugs,
-        language=lang,
+        language=response_lang,
         reason=eval_result.circle_suggestion_reason,
     )
     crisis_guidance = _build_private_crisis_guidance(
         db,
         signals=eval_result.crisis_signals or ["rights_and_privacy"],
-        language=lang,
+        language=response_lang,
     )
     return CircleMatchResponse(
         language=eval_result.language,

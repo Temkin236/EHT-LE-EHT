@@ -40,6 +40,12 @@ def generate_random_handle() -> str:
     return f"{prefix}-{suffix}"
 
 
+def generate_recovery_code() -> str:
+    """Return a high-entropy one-time recovery code for anonymous returning login."""
+    parts = [secrets.token_hex(2).upper() for _ in range(3)]
+    return f"EHIT-{'-'.join(parts)}"
+
+
 def hash_identity(raw_identifier: str, pepper: Optional[str] = None) -> str:
     """Irreversible HMAC-SHA256 hash used solely for duplicate/blocklist checks (FR-1.4)."""
     secret_pepper = (pepper or get_settings().id_hash_pepper).encode("utf-8")
@@ -75,6 +81,20 @@ def hash_secret(secret: str) -> str:
 
 def verify_secret(secret: str, secret_hash: str) -> bool:
     return _pwd_context.verify(secret, secret_hash)
+
+
+def hash_refresh_token(raw_token: str) -> str:
+    """Return a deterministic HMAC-SHA256 digest of an opaque refresh token."""
+    return hash_identity(f"refresh:{raw_token}")
+
+
+def issue_refresh_token(days: Optional[int] = None) -> tuple[str, str, datetime]:
+    """Mint an opaque refresh token, its hashed digest for DB storage, and UTC expiry."""
+    settings = get_settings()
+    ttl_days = days or settings.refresh_token_days
+    raw_token = secrets.token_urlsafe(48)
+    expires_at = datetime.now(timezone.utc) + timedelta(days=ttl_days)
+    return raw_token, hash_refresh_token(raw_token), expires_at
 
 
 def create_access_token(

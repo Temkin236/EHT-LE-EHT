@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from datetime import datetime, timezone
+
 from fastapi import APIRouter, Depends, HTTPException, Request, status
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -9,7 +11,15 @@ from sqlalchemy.orm import Session
 from app.core.config import get_settings
 from app.core.deps import get_current_member
 from app.core.rate_limit import registration_limiter
-from app.core.security import create_access_token, decrypt_token, verify_secret
+from app.core.security import (
+    create_access_token,
+    decrypt_token,
+    generate_recovery_code,
+    hash_refresh_token,
+    hash_secret,
+    issue_refresh_token,
+    verify_secret,
+)
 from app.db.models import (
     CircleMembership,
     HelperConsultation,
@@ -23,13 +33,18 @@ from app.db.session import get_db
 from app.schemas.auth import (
     AuthSessionResponse,
     DisclosureResponse,
+    FaydaSandboxLoginRequest,
     FaydaSandboxVerifyRequest,
     MemberExportResponse,
+    MemberLoginRequest,
     MemberPublicProfile,
     PartnerVouchVerifyRequest,
+    RecoveryCodeResponse,
+    RefreshTokenRequest,
     StaffLoginRequest,
 )
 from app.services.verification import (
+    find_member_by_fayda_login,
     redeem_partner_vouch,
     register_verified_member,
     verify_fayda_sandbox,
@@ -46,6 +61,27 @@ def _to_public_profile(member: Member) -> MemberPublicProfile:
         preferred_language=member.preferred_language,
         region_band=member.region_band,
         helper_role=member.helper_role,
+    )
+
+
+def _issue_session(
+    db: Session,
+    member: Member,
+    *,
+    recovery_code: str | None = None,
+) -> AuthSessionResponse:
+    """Issue a short-lived access JWT plus a rotating hashed refresh token persisted on Member."""
+    access_token = create_access_token(member.id, member.role, member.handle)
+    raw_refresh, refresh_hash, refresh_expires_at = issue_refresh_token()
+    member.refresh_token_hash = refresh_hash
+    member.refresh_expires_at = refresh_expires_at
+    db.commit()
+    db.refresh(member)
+    return AuthSessionResponse(
+        access_token=access_token,
+        refresh_token=raw_refresh,
+        recovery_code=recovery_code,
+        member=_to_public_profile(member),
     )
 
 
@@ -99,14 +135,13 @@ def register_with_fayda_sandbox(
         selfie_liveness_score=payload.selfie_liveness_score,
         eligible_woman_or_girl=payload.eligible_woman_or_girl,
     )
-    member = register_verified_member(
+    member, recovery_code = register_verified_member(
         db,
         outcome=outcome,
         preferred_language=payload.preferred_language,
         region_band=payload.region_band,
     )
-    token = create_access_token(member.id, member.role, member.handle)
-    return AuthSessionResponse(access_token=token, member=_to_public_profile(member))
+    return _issue_session(db, member, recovery_code=recovery_code)
 
 
 @router.post("/verify/vouch", response_model=AuthSessionResponse)
@@ -125,14 +160,97 @@ def register_with_partner_vouch(
         )
 
     outcome = redeem_partner_vouch(db, vouch_code=payload.vouch_code)
-    member = register_verified_member(
+    member, recovery_code = register_verified_member(
         db,
         outcome=outcome,
         preferred_language=payload.preferred_language,
         region_band=payload.region_band,
     )
-    token = create_access_token(member.id, member.role, member.handle)
-    return AuthSessionResponse(access_token=token, member=_to_public_profile(member))
+    return _issue_session(db, member, recovery_code=recovery_code)
+
+
+@router.post("/login/fayda-sandbox", response_model=AuthSessionResponse)
+def login_with_fayda_sandbox(
+    payload: FaydaSandboxLoginRequest,
+    request: Request,
+    db: Session = Depends(get_db),
+) -> AuthSessionResponse:
+    """Allow an already-verified member to re-authenticate with Fayda + live selfie."""
+    client_host = request.client.host if request.client else "unknown"
+    registration_limiter.check(f"fayda-login:{client_host}")
+
+    outcome = verify_fayda_sandbox(
+        fayda_id=payload.fayda_id,
+        selfie_confirmed=payload.selfie_confirmed,
+        selfie_liveness_score=payload.selfie_liveness_score,
+        eligible_woman_or_girl=payload.eligible_woman_or_girl,
+    )
+    member = find_member_by_fayda_login(db, outcome=outcome)
+    return _issue_session(db, member)
+
+
+@router.post("/member/login", response_model=AuthSessionResponse)
+def member_login(
+    payload: MemberLoginRequest,
+    request: Request,
+    db: Session = Depends(get_db),
+) -> AuthSessionResponse:
+    """Sign back into an existing anonymous member account using Handle + Recovery Code."""
+    client_host = request.client.host if request.client else "unknown"
+    registration_limiter.check(f"member-login:{client_host}")
+
+    member = db.scalar(select(Member).where(Member.handle == payload.handle.strip()))
+    normalized_code = payload.recovery_code.strip().upper()
+    if (
+        not member
+        or member.role != "member"
+        or not member.secret_hash
+        or not verify_secret(normalized_code, member.secret_hash)
+    ):
+        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid handle or recovery code.")
+    if not member.is_active or member.is_suspended:
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Member account is inactive or suspended.")
+
+    return _issue_session(db, member)
+
+
+@router.post("/refresh", response_model=AuthSessionResponse)
+def refresh_session(
+    payload: RefreshTokenRequest,
+    db: Session = Depends(get_db),
+) -> AuthSessionResponse:
+    """Exchange a valid refresh token for a fresh access JWT and rotated refresh token."""
+    token_hash = hash_refresh_token(payload.refresh_token.strip())
+    member = db.scalar(select(Member).where(Member.refresh_token_hash == token_hash))
+    if not member or not member.refresh_expires_at:
+        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid or expired refresh token.")
+
+    expires_at = (
+        member.refresh_expires_at
+        if member.refresh_expires_at.tzinfo is not None
+        else member.refresh_expires_at.replace(tzinfo=timezone.utc)
+    )
+    if expires_at <= datetime.now(timezone.utc):
+        member.refresh_token_hash = None
+        member.refresh_expires_at = None
+        db.commit()
+        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Refresh token expired. Please sign in again.")
+
+    if not member.is_active or member.is_suspended:
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Account is inactive or suspended.")
+
+    return _issue_session(db, member)
+
+
+@router.post("/logout", status_code=status.HTTP_204_NO_CONTENT)
+def logout_session(
+    member: Member = Depends(get_current_member),
+    db: Session = Depends(get_db),
+) -> None:
+    """Revoke the active refresh token on explicit exit/logout."""
+    member.refresh_token_hash = None
+    member.refresh_expires_at = None
+    db.commit()
 
 
 @router.post("/staff/login", response_model=AuthSessionResponse)
@@ -150,13 +268,29 @@ def staff_login(
     if not member.is_active or member.is_suspended:
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Staff account is inactive or suspended.")
 
-    token = create_access_token(member.id, member.role, member.handle)
-    return AuthSessionResponse(access_token=token, member=_to_public_profile(member))
+    return _issue_session(db, member)
 
 
 @router.get("/me", response_model=MemberPublicProfile)
 def read_me(member: Member = Depends(get_current_member)) -> MemberPublicProfile:
     return _to_public_profile(member)
+
+
+@router.post("/me/recovery-code", response_model=RecoveryCodeResponse)
+def rotate_my_recovery_code(
+    member: Member = Depends(get_current_member),
+    db: Session = Depends(get_db),
+) -> RecoveryCodeResponse:
+    """Issue a new one-time recovery code for an already signed-in anonymous member."""
+    if member.role != "member":
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Recovery codes are only available for community member accounts.",
+        )
+    recovery_code = generate_recovery_code()
+    member.secret_hash = hash_secret(recovery_code)
+    db.commit()
+    return RecoveryCodeResponse(handle=member.handle, recovery_code=recovery_code)
 
 
 @router.get("/me/export", response_model=MemberExportResponse)

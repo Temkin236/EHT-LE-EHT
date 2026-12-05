@@ -4,7 +4,7 @@ import React, { useCallback, useEffect, useState } from "react";
 import { Alert, Button, Card, Progress, Space, Statistic, Tag, Typography, message } from "antd";
 import { BarChartOutlined } from "@ant-design/icons";
 import Link from "next/link";
-import { apiFetch } from "@/src/lib/api";
+import { apiFetch, getErrorMessage } from "@/src/lib/api";
 import { useEhitApp } from "@/src/components/AppShell";
 
 interface TrendCell {
@@ -25,15 +25,23 @@ interface TrendsResponse {
 export default function PartnerDashboardPage() {
   const { member } = useEhitApp();
   const [trends, setTrends] = useState<TrendsResponse | null>(null);
+  const [loading, setLoading] = useState(false);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [msgApi, contextHolder] = message.useMessage();
 
   const loadTrends = useCallback(async () => {
     if (!member) return;
+    setLoading(true);
+    setLoadError(null);
     try {
       const data = await apiFetch<TrendsResponse>("/analytics/trends", { auth: true });
       setTrends(data);
     } catch (err) {
-      msgApi.error(err instanceof Error ? err.message : "Could not load partner analytics.");
+      const text = getErrorMessage(err, "Could not load partner analytics.");
+      setLoadError(text);
+      msgApi.error(text);
+    } finally {
+      setLoading(false);
     }
   }, [member, msgApi]);
 
@@ -77,6 +85,20 @@ export default function PartnerDashboardPage() {
         title="Privacy Guarantee (FR-8.1–8.3, FR-11.8)"
         description="This dashboard exposes aggregated counts by abuse type, language, and region band only. Cells with fewer than 10 distinct members are suppressed, and handles or posts are never shown."
       />
+
+      {loadError && (
+        <Alert
+          type="error"
+          showIcon
+          title="Could not load partner analytics"
+          description={loadError}
+          action={
+            <Button size="small" type="primary" loading={loading} onClick={() => void loadTrends()}>
+              Try again
+            </Button>
+          }
+        />
+      )}
 
       {trends && (
         <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(180px, 1fr))", gap: 12 }}>

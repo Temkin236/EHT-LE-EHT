@@ -79,8 +79,13 @@ class Member(Base):
     region_band: Mapped[Optional[str]] = mapped_column(String(48), nullable=True)
     # Encrypted id_hash envelope used strictly during automated FR-1.9 revocation, never returned via API.
     revocation_token_enc: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
-    # Staff login / optional passcode hash (argon2) for helper, moderator, partner_analyst, admin roles.
+    # Blinded lookup hash from id_hash so verified returning members can sign back in cleanly.
+    login_lookup_hash: Mapped[Optional[str]] = mapped_column(String(64), index=True, nullable=True)
+    # Staff login / member recovery code hash (argon2).
     secret_hash: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
+    # Hashed opaque refresh token + expiry for persistent session rotation.
+    refresh_token_hash: Mapped[Optional[str]] = mapped_column(String(64), index=True, nullable=True)
+    refresh_expires_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True), nullable=True)
     helper_org_id: Mapped[Optional[str]] = mapped_column(
         String(36), ForeignKey("partner_organizations.id", ondelete="SET NULL"), nullable=True
     )
