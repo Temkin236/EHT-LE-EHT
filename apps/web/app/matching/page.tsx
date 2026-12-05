@@ -4,9 +4,23 @@ import React, { useState } from "react";
 import { Alert, Button, Card, Space, Switch, Tag, Typography } from "antd";
 import { CompassOutlined } from "@ant-design/icons";
 import Link from "next/link";
+import { useEhitApp } from "@/src/components/AppShell";
 
 export default function MatchingMockupPage() {
+  const { member } = useEhitApp();
   const [optedIn, setOptedIn] = useState(true);
+
+  if (!member || member.role !== "member") {
+    return (
+      <Card>
+        <Space orientation="vertical" size={12}>
+          <Typography.Title level={3} style={{ margin: 0 }}>Member circle suggestions</Typography.Title>
+          <Typography.Text>Join the community to view this concept.</Typography.Text>
+          <Link href="/onboarding"><Button type="primary">Join the community</Button></Link>
+        </Space>
+      </Card>
+    );
+  }
 
   return (
     <Space orientation="vertical" size={16} style={{ width: "100%" }}>

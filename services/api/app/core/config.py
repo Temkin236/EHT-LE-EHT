@@ -12,6 +12,18 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 REPO_ROOT = Path(__file__).resolve().parents[4]
 
 
+def _unique_non_empty(items: List[str]) -> List[str]:
+    seen: set[str] = set()
+    result: List[str] = []
+    for raw in items:
+        for part in raw.split(","):
+            val = part.strip()
+            if val and val not in seen:
+                seen.add(val)
+                result.append(val)
+    return result
+
+
 class Settings(BaseSettings):
     model_config = SettingsConfigDict(
         env_file=(str(REPO_ROOT / ".env"), ".env"),
@@ -33,10 +45,19 @@ class Settings(BaseSettings):
     id_hash_pepper: str = "dev-pepper"
 
     gemini_api_key: str = ""
-    moderation_model_name: str = "gemini-3.8-flash"
+    gemini_api_keys: str = ""
+    gemini_model: str = ""
+    gemini_tts_model: str = "gemini-3.8-flash-tts"
+    moderation_model_name: str = "gemini-2.5-flash"
     moderation_threshold_high: float = 0.85
     moderation_threshold_review: float = 0.50
-    gemini_timeout_seconds: float = 1.8
+    gemini_timeout_seconds: float = 12.0
+
+    groq_api_key: str = ""
+    groq_api_key_2: str = ""
+    groq_api_keys: str = ""
+    groq_model: str = "openai/gpt-oss-120b"
+    groq_timeout_seconds: float = 10.0
 
     verification_provider: str = "stub"
     verification_mode: str = "sandbox"
@@ -52,8 +73,19 @@ class Settings(BaseSettings):
     def cors_origin_list(self) -> List[str]:
         return [origin.strip() for origin in self.cors_origins.split(",") if origin.strip()]
 
+    @property
+    def gemini_key_list(self) -> List[str]:
+        return _unique_non_empty([self.gemini_api_key, self.gemini_api_keys])
+
+    @property
+    def groq_key_list(self) -> List[str]:
+        return _unique_non_empty([self.groq_api_key, self.groq_api_key_2, self.groq_api_keys])
+
+    @property
+    def effective_gemini_model(self) -> str:
+        return self.moderation_model_name.strip() or self.gemini_model.strip() or "gemini-2.5-flash"
+
 
 @lru_cache
 def get_settings() -> Settings:
     return Settings()
-

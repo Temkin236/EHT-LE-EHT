@@ -35,6 +35,7 @@ from app.schemas.circles import (
 )
 from app.services.analytics import record_anonymized_event
 from app.services.moderation import evaluate_post_content
+from app.services.pii import scan_and_scrub_pii
 
 router = APIRouter(tags=["circles"])
 
@@ -104,7 +105,10 @@ def _build_private_crisis_guidance(
         "Secure your accounts with new passwords and 2FA.",
     ]
 
-    refs = db.scalars(select(ReferralService)).all()
+    relevant_categories = {"legal_aid", "psychosocial"}
+    if "physical_violence" in signals:
+        relevant_categories.add("emergency")
+    refs = db.scalars(select(ReferralService).where(ReferralService.category.in_(relevant_categories))).all()
     formatted_refs = [
         {
             "id": r.id,
@@ -194,6 +198,17 @@ def list_circle_posts(
     circle = db.get(Circle, circle_id)
     if not circle:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Circle not found.")
+    membership = db.scalar(
+        select(CircleMembership).where(
+            CircleMembership.circle_id == circle_id,
+            CircleMembership.member_id == member.id,
+        )
+    )
+    if not membership:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Join this circle to read its conversations.",
+        )
     now = datetime.now(timezone.utc)
     posts = db.scalars(
         select(Post)
@@ -296,12 +311,14 @@ def create_circle_post(
             )
 
     if eval_result.action == "warn_self_pii":
+        redacted_preview = scan_and_scrub_pii(payload.body).redacted_text
         db.commit()
         return PostSubmitResponse(
             action=eval_result.action,
             post_status="blocked",
             reason=eval_result.reason,
             self_pii_warnings=eval_result.self_pii_warnings,
+            redacted_preview=redacted_preview,
             post=None,
             private_crisis_guidance=crisis_guidance,
         )

@@ -9,7 +9,6 @@ interface DisguisedCalculatorProps {
   onUnlock: () => void;
   title?: string;
   mode?: "calculator" | "notes";
-  onCrisisTap?: () => void;
 }
 
 const KEYS = [
@@ -42,7 +41,6 @@ export function DisguisedCalculator({
   secretPin,
   onUnlock,
   mode = "calculator",
-  onCrisisTap,
 }: DisguisedCalculatorProps) {
   const [display, setDisplay] = useState("0");
   const [noteText, setNoteText] = useState("Grocery list:\n- Teff\n- Coffee\n- Berbere\n- Onions");
@@ -100,11 +98,6 @@ export function DisguisedCalculator({
                   background: "#FCFBF8",
                 }}
               />
-              {onCrisisTap && (
-                <Button size="small" type="text" onClick={onCrisisTap}>
-                  Help
-                </Button>
-              )}
             </Space>
           </Space>
         </Card>
@@ -154,17 +147,6 @@ export function DisguisedCalculator({
             <Typography.Text type="secondary" style={{ fontSize: 13 }}>
               Standard Calculator
             </Typography.Text>
-            {onCrisisTap && (
-              <Button
-                type="text"
-                size="small"
-                onClick={onCrisisTap}
-                aria-label="Emergency help"
-                style={{ color: "#5A5660", fontSize: 12 }}
-              >
-                SOS
-              </Button>
-            )}
           </div>
 
           <div

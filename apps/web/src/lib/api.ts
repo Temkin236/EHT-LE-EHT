@@ -18,7 +18,7 @@ export async function apiFetch<T>(
 ): Promise<T> {
   const { auth = false, headers, ...rest } = options;
   const reqHeaders = new Headers(headers || {});
-  if (!reqHeaders.has("Content-Type") && rest.body) {
+  if (!reqHeaders.has("Content-Type") && rest.body && !(rest.body instanceof FormData)) {
     reqHeaders.set("Content-Type", "application/json");
   }
   if (auth) {

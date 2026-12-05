@@ -79,7 +79,7 @@ export default function OnboardingPage() {
       saveSession(res.access_token, res.member);
       refreshMember();
       msgApi.success(`Verified! Your anonymous handle is ${res.member.handle}`);
-      router.push("/circles");
+        router.push("/app");
     } catch (err) {
       msgApi.error(err instanceof Error ? err.message : "Verification failed.");
     } finally {
@@ -106,7 +106,7 @@ export default function OnboardingPage() {
       saveSession(res.access_token, res.member);
       refreshMember();
       msgApi.success(`Partner vouch accepted! Your anonymous handle is ${res.member.handle}`);
-      router.push("/circles");
+        router.push("/app");
     } catch (err) {
       msgApi.error(err instanceof Error ? err.message : "Vouch verification failed.");
     } finally {

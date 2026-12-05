@@ -9,7 +9,7 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from app.core.config import get_settings
 from app.db.session import SessionLocal, init_db_and_seed
-from app.routers import admin, analytics, auth, circles, companion, helpers, moderation, referrals
+from app.routers import admin, analytics, auth, circles, companion, evidence, helpers, moderation, referrals
 
 
 @asynccontextmanager
@@ -41,8 +41,11 @@ def create_app() -> FastAPI:
         return {
             "status": "ok",
             "verification_mode": settings.verification_mode,
-            "moderation_model": settings.moderation_model_name,
-            "gemini_configured": bool(settings.gemini_api_key.strip()),
+            "moderation_model": settings.effective_gemini_model,
+            "gemini_configured": bool(settings.gemini_key_list),
+            "gemini_key_count": len(settings.gemini_key_list),
+            "groq_configured": bool(settings.groq_key_list),
+            "groq_key_count": len(settings.groq_key_list),
         }
 
     app.include_router(auth.router)
@@ -50,6 +53,7 @@ def create_app() -> FastAPI:
     app.include_router(moderation.router)
     app.include_router(referrals.router)
     app.include_router(companion.router)
+    app.include_router(evidence.router)
     app.include_router(helpers.router)
     app.include_router(analytics.router)
     app.include_router(admin.router)

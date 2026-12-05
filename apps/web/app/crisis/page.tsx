@@ -1,11 +1,6 @@
-"use client";
-
-import React from "react";
-import { useEhitApp } from "@/src/components/AppShell";
-import { CrisisView } from "@/src/components/CrisisView";
+import { redirect } from "next/navigation";
 
 export default function CrisisPage() {
-  const { lang } = useEhitApp();
-  return <CrisisView lang={lang} />;
+  redirect("/resources");
 }
 

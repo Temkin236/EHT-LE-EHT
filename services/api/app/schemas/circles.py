@@ -53,6 +53,7 @@ class PostSubmitResponse(BaseModel):
     post_status: str
     reason: str
     self_pii_warnings: List[str] = Field(default_factory=list)
+    redacted_preview: Optional[str] = None
     post: Optional[PostOut] = None
     private_crisis_guidance: Optional[PrivateCrisisGuidance] = None
 

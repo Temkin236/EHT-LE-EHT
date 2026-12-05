@@ -12,6 +12,7 @@ from sqlalchemy.orm import Session
 
 from app.core.config import get_settings
 from app.db.models import ReferralService, VettedGuidanceDoc
+from app.services.llm_client import generate_structured_json
 from app.services.pii import scan_and_scrub_pii
 
 
@@ -104,9 +105,8 @@ def generate_companion_reply(
     context_text = "\n\n".join(context_blocks)
     ref_text = "\n".join(f"- {r['name']}: {r['phone']} ({r['description']})" for r in referrals)
 
-    if settings.gemini_api_key.strip():
+    if settings.gemini_key_list or settings.groq_key_list:
         try:
-            client = genai.Client(api_key=settings.gemini_api_key)
             sys_prompt = (
                 "You are the Ehit Le Ehit private AI Companion. Respond calmly, supportively, and clearly "
                 f"in language code '{language}'.\n"
@@ -116,42 +116,35 @@ def generate_companion_reply(
                 "3. NEVER ask the user for her real name, phone number, address, Fayda ID, or third-party identifying info.\n"
                 "4. Clearly state that this is informational guidance only and recommend human helpers/hotlines for legal, medical, or emergency decisions."
             )
-            interaction = client.interactions.create(
-                model=settings.moderation_model_name,
+            parsed, model_used = generate_structured_json(
+                schema_model=CompanionStructuredReply,
                 system_instruction=sys_prompt,
-                input=(
+                user_prompt=(
                     f"Vetted Guidance:\n{context_text}\n\n"
                     f"Verified Referrals:\n{ref_text}\n\n"
                     f"Member question (PII-stripped):\n{pii.redacted_text}"
                 ),
-                store=False,  # FR-5.3 / SD-3: Zero server-side storage
-                generation_config={"thinking_level": "low", "max_output_tokens": 700},
-                response_format={
-                    "type": "text",
-                    "mime_type": "application/json",
-                    "schema": CompanionStructuredReply.model_json_schema(),
-                },
-                timeout=4.0,
+                max_output_tokens=700,
+                temperature=0.2,
+                gemini_client_cls=genai.Client,
             )
-            if interaction.output_text:
-                parsed = CompanionStructuredReply.model_validate_json(interaction.output_text)
-                return CompanionResult(
-                    reply=parsed.reply,
-                    safe_steps=parsed.safe_steps,
-                    cited_guidance=[
-                        {
-                            "id": d.id,
-                            "title": d.titles.get(language) or d.titles.get("en", ""),
-                            "version": d.version,
-                            "last_verified_at": d.last_verified_at,
-                        }
-                        for d in docs
-                        if d.id in (parsed.cited_guidance_ids or cited_ids)
-                    ],
-                    referrals=referrals,
-                    limitations_notice=_LIMITATIONS.get(language, _LIMITATIONS["en"]),
-                    model_used=settings.moderation_model_name,
-                )
+            return CompanionResult(
+                reply=parsed.reply,
+                safe_steps=parsed.safe_steps,
+                cited_guidance=[
+                    {
+                        "id": d.id,
+                        "title": d.titles.get(language) or d.titles.get("en", ""),
+                        "version": d.version,
+                        "last_verified_at": d.last_verified_at,
+                    }
+                    for d in docs
+                    if d.id in (parsed.cited_guidance_ids or cited_ids)
+                ],
+                referrals=referrals,
+                limitations_notice=_LIMITATIONS.get(language, _LIMITATIONS["en"]),
+                model_used=model_used,
+            )
         except Exception:
             pass
 

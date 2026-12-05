@@ -35,6 +35,9 @@ class AcceptanceCriteriaTests(ApiTestCase):
         self.assertEqual(crisis_data["post_status"], "published")
         self.assertIsNotNone(crisis_data["private_crisis_guidance"])
         self.assertIn("blackmail", crisis_data["private_crisis_guidance"]["detected_signals"])
+        self.assertFalse(
+            any(ref["category"] == "emergency" for ref in crisis_data["private_crisis_guidance"]["referrals"])
+        )
 
         # Circle feed exposes post with handle only and NEVER exposes private crisis guidance or Fayda ID
         feed = self.client.get(f"/circles/{blackmail_circle['id']}/posts", headers=headers).json()

@@ -5,13 +5,14 @@ from __future__ import annotations
 from typing import List
 
 from fastapi import APIRouter, Depends, HTTPException, status
-from sqlalchemy import select
+from sqlalchemy import or_, select
 from sqlalchemy.orm import Session
 
 from app.core.deps import get_current_member, require_roles
 from app.db.models import AuditLog, HelperConsultation, Member
 from app.db.session import get_db
 from app.schemas.ops import ConsultationCreateRequest, ConsultationOut, ConsultationRespondRequest
+from app.services.pii import scan_and_scrub_pii
 
 router = APIRouter(tags=["helpers"])
 
@@ -37,6 +38,8 @@ def request_helper_consultation(
     db: Session = Depends(get_db),
 ) -> ConsultationOut:
     """FR-4.6 / FR-11.3 / FR-11.4 / SD-6: Structured menu consultation request requiring explicit opt-in."""
+    if member.role != "member":
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Member access required.")
     if not payload.opt_in_confirmed:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
@@ -48,7 +51,7 @@ def request_helper_consultation(
         member_handle=member.handle,
         category=payload.category,
         preferred_language=payload.preferred_language,
-        shared_note=payload.shared_note,
+        shared_note=scan_and_scrub_pii(payload.shared_note).redacted_text if payload.shared_note else None,
         opt_in_confirmed=True,
         status="open",
     )
@@ -87,7 +90,11 @@ def list_helper_queue(
             notes=f"role={helper.helper_role or 'admin'}",
         )
     )
-    rows = db.scalars(select(HelperConsultation).order_by(HelperConsultation.created_at.desc())).all()
+    rows = db.scalars(
+        select(HelperConsultation)
+        .where(or_(HelperConsultation.helper_id.is_(None), HelperConsultation.helper_id == helper.id))
+        .order_by(HelperConsultation.created_at.desc())
+    ).all()
     db.commit()
     return [_to_consultation_out(r) for r in rows]
 
@@ -103,6 +110,8 @@ def respond_to_consultation(
     item = db.get(HelperConsultation, consultation_id)
     if not item:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Consultation request not found.")
+    if item.helper_id and item.helper_id != helper.id:
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="This consultation is assigned to another helper.")
     item.helper_id = helper.id
     item.helper_response = f"[{helper.helper_role or 'helper'}] {payload.response_text}"
     item.status = payload.status

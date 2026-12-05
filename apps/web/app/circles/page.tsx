@@ -71,8 +71,8 @@ export default function CirclesPage() {
             <Link href="/onboarding">
               <Button type="primary" size="large">Verify & Join Anonymously</Button>
             </Link>
-            <Link href="/crisis">
-              <Button size="large">Urgent Crisis Help (No Sign-Up)</Button>
+            <Link href="/resources">
+              <Button size="large">Support resources (no sign-up)</Button>
             </Link>
           </Space>
         </Space>

@@ -15,6 +15,27 @@ from tests.base_case import ApiTestCase
 
 
 class ModerationAndCompanionTests(ApiTestCase):
+    def test_self_pii_warning_offers_redacted_draft_before_posting(self) -> None:
+        session = self.register_fayda_member("FAYDA-PII-EDUCATION")
+        headers = {"Authorization": f"Bearer {session['access_token']}"}
+        circles = self.client.get("/circles", headers=headers).json()
+        general = next(c for c in circles if c["slug"] == "general-support")
+        response = self.client.post(
+            f"/circles/{general['id']}/posts",
+            headers=headers,
+            json={"body": "My number is 0911000000. How can I get help?"},
+        )
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json()["action"], "warn_self_pii")
+        self.assertNotIn("0911000000", response.json()["redacted_preview"])
+        self.assertEqual(self.client.get(f"/circles/{general['id']}/posts", headers=headers).json(), [])
+
+    def test_links_and_workplace_are_redacted_before_sharing(self) -> None:
+        scan = scan_and_scrub_pii("I work at Private Office. Contact me at https://t.me/example")
+        self.assertNotIn("Private Office", scan.redacted_text)
+        self.assertNotIn("t.me/example", scan.redacted_text)
+        self.assertTrue(scan.self_identifying_warnings)
+
     def test_pii_scrubber_strips_identifiers_before_gemini_sd3(self) -> None:
         text = "ስሜ ትግስት ነው ስልኬ 0911000000 እና @tigist_demo ወይም https://t.me/test123 ነው"
         scan = scan_and_scrub_pii(text)
@@ -24,26 +45,33 @@ class ModerationAndCompanionTests(ApiTestCase):
         self.assertNotIn("https://t.me/test123", scan.redacted_text)
         self.assertNotIn("ትግስት", scan.redacted_text)
 
-    def test_gemini_mock_is_called_with_store_false_and_scrubbed_text(self) -> None:
-        os.environ["GEMINI_API_KEY"] = "test-key-only"
+    def test_gemini_mock_is_called_with_scrubbed_text_and_failover(self) -> None:
+        os.environ["GEMINI_API_KEYS"] = "failing-key-1,working-key-2"
         get_settings.cache_clear()
         session = self.register_fayda_member("FAYDA-GEMINI-MOCK")
         headers = {"Authorization": f"Bearer {session['access_token']}"}
         circles = self.client.get("/circles", headers=headers).json()
         general = next(c for c in circles if c["slug"] == "general-support")
 
+        attempted_keys = []
         captured = {}
 
-        class FakeInteractions:
-            def create(self, **kwargs):
+        class FakeModels:
+            def __init__(self, key: str):
+                self.key = key
+
+            def generate_content(self, **kwargs):
+                attempted_keys.append(self.key)
+                if self.key == "failing-key-1":
+                    raise RuntimeError("Simulated 429 quota exhaustion")
                 captured.update(kwargs)
                 return SimpleNamespace(
-                    output_text='{"language":"am","script":"geez","is_survivor_disclosure_only":true,"categories":["survivor_disclosure"],"crisis_signals":["blackmail"],"severity":"none","confidence":0.95,"reason":"Survivor disclosure"}'
+                    text='{"language":"am","script":"geez","is_survivor_disclosure_only":true,"categories":["survivor_disclosure"],"crisis_signals":["blackmail"],"severity":"none","confidence":0.95,"reason":"Survivor disclosure"}'
                 )
 
         class FakeClient:
-            def __init__(self, **_kwargs):
-                self.interactions = FakeInteractions()
+            def __init__(self, api_key: str, **_kwargs):
+                self.models = FakeModels(api_key)
 
         with patch("app.services.moderation.genai.Client", FakeClient):
             resp = self.client.post(
@@ -55,8 +83,69 @@ class ModerationAndCompanionTests(ApiTestCase):
                 },
             )
         self.assertEqual(resp.status_code, 200, resp.text)
-        self.assertFalse(captured["store"])
-        self.assertNotIn("0911223344", captured["input"])
+        self.assertEqual(attempted_keys, ["failing-key-1", "working-key-2"])
+        self.assertNotIn("0911223344", captured["contents"])
+        self.assertEqual(resp.json()["action"], "publish_with_private_crisis")
+
+    def test_groq_failover_runs_when_all_gemini_keys_fail(self) -> None:
+        os.environ["GEMINI_API_KEY"] = "failing-gemini-key"
+        os.environ["GROQ_API_KEY"] = "failing-groq-1"
+        os.environ["GROQ_API_KEY_2"] = "working-groq-2"
+        get_settings.cache_clear()
+        session = self.register_fayda_member("FAYDA-GROQ-FAILOVER")
+        headers = {"Authorization": f"Bearer {session['access_token']}"}
+        circles = self.client.get("/circles", headers=headers).json()
+        general = next(c for c in circles if c["slug"] == "general-support")
+
+        class AlwaysFailModels:
+            def generate_content(self, **_kwargs):
+                raise RuntimeError("Gemini 503 unavailable")
+
+        class AlwaysFailClient:
+            def __init__(self, **_kwargs):
+                self.models = AlwaysFailModels()
+
+        groq_calls = []
+
+        class FakeHttpResponse:
+            def __init__(self, status_code: int, payload: dict):
+                self.status_code = status_code
+                self._payload = payload
+
+            def raise_for_status(self) -> None:
+                if self.status_code >= 400:
+                    raise RuntimeError(f"HTTP {self.status_code}")
+
+            def json(self) -> dict:
+                return self._payload
+
+        def fake_httpx_post(url, headers=None, json=None, timeout=None):
+            groq_calls.append(headers["Authorization"])
+            if headers["Authorization"] == "Bearer failing-groq-1":
+                return FakeHttpResponse(429, {})
+            return FakeHttpResponse(
+                200,
+                {
+                    "choices": [
+                        {
+                            "message": {
+                                "content": '{"language":"en","script":"latin","is_survivor_disclosure_only":true,"categories":["survivor_disclosure"],"crisis_signals":["blackmail"],"severity":"none","confidence":0.91,"reason":"Groq failover classified survivor disclosure"}'
+                            }
+                        }
+                    ]
+                },
+            )
+
+        with patch("app.services.moderation.genai.Client", AlwaysFailClient), patch(
+            "app.services.llm_client.httpx.post", side_effect=fake_httpx_post
+        ):
+            resp = self.client.post(
+                f"/circles/{general['id']}/posts",
+                headers=headers,
+                json={"body": "Someone is blackmailing me online", "confirm_self_pii": True},
+            )
+        self.assertEqual(resp.status_code, 200, resp.text)
+        self.assertEqual(groq_calls, ["Bearer failing-groq-1", "Bearer working-groq-2"])
         self.assertEqual(resp.json()["action"], "publish_with_private_crisis")
 
     def test_image_blocking_disappearing_messages_and_named_offender_rule(self) -> None:

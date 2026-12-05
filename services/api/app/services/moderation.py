@@ -8,9 +8,11 @@ from dataclasses import dataclass, field
 from typing import List, Literal, Optional
 
 from google import genai
+from google.genai import types
 from pydantic import BaseModel, Field
 
 from app.core.config import get_settings
+from app.services.llm_client import generate_structured_json
 from app.services.pii import PiiScanResult, scan_and_scrub_pii
 
 
@@ -222,33 +224,28 @@ def _local_rule_fallback(
     )
 
 
-def _call_gemini_moderation(scrubbed_text: str, preferred_language: str) -> GeminiModerationOutput:
-    settings = get_settings()
-    client = genai.Client(api_key=settings.gemini_api_key)
+_MODERATION_SAFETY_SETTINGS = [
+    types.SafetySetting(category="HARM_CATEGORY_HATE_SPEECH", threshold="BLOCK_NONE"),
+    types.SafetySetting(category="HARM_CATEGORY_DANGEROUS_CONTENT", threshold="BLOCK_NONE"),
+    types.SafetySetting(category="HARM_CATEGORY_HARASSMENT", threshold="BLOCK_NONE"),
+    types.SafetySetting(category="HARM_CATEGORY_SEXUALLY_EXPLICIT", threshold="BLOCK_NONE"),
+]
+
+
+def _call_gemini_moderation(scrubbed_text: str, preferred_language: str) -> tuple[GeminiModerationOutput, str]:
     prompt = (
         f"Preferred interface language hint: {preferred_language}.\n"
         f"PII-stripped community post:\n{scrubbed_text}"
     )
-    interaction = client.interactions.create(
-        model=settings.moderation_model_name,
+    return generate_structured_json(
+        schema_model=GeminiModerationOutput,
         system_instruction=_SYSTEM_PROMPT,
-        input=prompt,
-        store=False,  # SD-3 / PR-4: Never store member text on external AI servers.
-        generation_config={"thinking_level": "low", "max_output_tokens": 512},
-        safety_settings=[
-            {"type": harm_type, "threshold": "off"}
-            for harm_type in ("hate_speech", "dangerous_content", "harassment", "sexually_explicit")
-        ],
-        response_format={
-            "type": "text",
-            "mime_type": "application/json",
-            "schema": GeminiModerationOutput.model_json_schema(),
-        },
-        timeout=settings.gemini_timeout_seconds,
+        user_prompt=prompt,
+        max_output_tokens=512,
+        temperature=0.1,
+        safety_settings=_MODERATION_SAFETY_SETTINGS,
+        gemini_client_cls=genai.Client,
     )
-    if not interaction.output_text:
-        raise RuntimeError("Gemini returned empty moderation output.")
-    return GeminiModerationOutput.model_validate_json(interaction.output_text)
 
 
 def evaluate_post_content(
@@ -260,21 +257,21 @@ def evaluate_post_content(
     recent_flagged_count: int = 0,
     force_fallback: bool = False,
 ) -> ModerationEvaluation:
-    """Run local PII scrub + Gemini classification + SRS threshold routing."""
+    """Run local PII scrub + multi-key LLM classification + SRS threshold routing."""
     t0 = time.perf_counter()
     settings = get_settings()
     pii = scan_and_scrub_pii(raw_text)
 
     model_used = "offline-rule-fallback"
-    if settings.gemini_api_key.strip() and not force_fallback:
+    has_llm_keys = bool(settings.gemini_key_list or settings.groq_key_list)
+    if has_llm_keys and not force_fallback:
         try:
-            clf = _call_gemini_moderation(pii.redacted_text, preferred_language)
-            model_used = settings.moderation_model_name
+            clf, model_used = _call_gemini_moderation(pii.redacted_text, preferred_language)
         except Exception as exc:
             # Failsafe on timeout/error: fall back locally and lower confidence so risky items go to review.
             clf = _local_rule_fallback(raw_text, pii, preferred_language)
             clf.confidence = min(clf.confidence, 0.60)
-            clf.reason = f"{clf.reason} (Gemini fallback: {type(exc).__name__})"
+            clf.reason = f"{clf.reason} (LLM fallback: {type(exc).__name__})"
             model_used = "offline-timeout-fallback"
     else:
         clf = _local_rule_fallback(raw_text, pii, preferred_language)

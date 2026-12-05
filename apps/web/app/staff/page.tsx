@@ -27,7 +27,7 @@ export default function StaffLoginPage() {
       if (res.member.role === "moderator") router.push("/moderator");
       else if (res.member.role === "helper") router.push("/helper");
       else if (res.member.role === "partner_analyst") router.push("/partner");
-      else router.push("/");
+      else router.push("/app");
     } catch (err) {
       msgApi.error(err instanceof Error ? err.message : "Sign-in failed.");
     } finally {

@@ -4,7 +4,9 @@ import React, { createContext, useCallback, useContext, useEffect, useState } fr
 import { AntdRegistry } from "@ant-design/nextjs-registry";
 import { Button, ConfigProvider, Modal, Select, Space, Tag, Typography } from "antd";
 import {
+  BookOutlined,
   CompassOutlined,
+  LockOutlined,
   LogoutOutlined,
   MessageOutlined,
   SafetyOutlined,
@@ -12,7 +14,7 @@ import {
   TeamOutlined,
 } from "@ant-design/icons";
 import Link from "next/link";
-import { usePathname, useRouter } from "next/navigation";
+import { usePathname } from "next/navigation";
 import { ehitTheme } from "@/src/lib/theme";
 import { LANGUAGES, type LanguageCode, t } from "@/src/lib/i18n";
 import {
@@ -49,11 +51,11 @@ export function useEhitApp(): AppCtx {
 
 export function AppShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
-  const router = useRouter();
   const [lang, setLangState] = useState<LanguageCode>("am");
   const [member, setMember] = useState<StoredMember | null>(null);
   const [showLangModal, setShowLangModal] = useState(false);
   const [locked, setLocked] = useState(false);
+  const [quickExited, setQuickExited] = useState(false);
   const [decoyMode, setDecoyMode] = useState<"calculator" | "notes">("calculator");
   const [secretPin, setSecretPin] = useState("2468");
   const [pgActive, setPgActive] = useState(false);
@@ -77,7 +79,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
       const dis = getDisguisedConfig();
       setSecretPin(dis.pin);
-      if (dis.enabled && pathname !== "/crisis") {
+      if (dis.enabled && pathname !== "/resources" && pathname !== "/crisis") {
         setLocked(true);
       }
 
@@ -85,8 +87,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       setPgActive(pg.enabled);
       setDecoyMode(pg.decoy);
 
-      // Language selector on first launch (skip on /crisis so urgent help stays <=2 taps per UX-1)
-      if (!hasPickedLanguage() && pathname !== "/crisis") {
+      // Public support information remains readable without joining.
+      if (!hasPickedLanguage() && pathname !== "/resources" && pathname !== "/crisis") {
         setShowLangModal(true);
       }
     });
@@ -110,20 +112,21 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     setMember(null);
     setDecoyMode("calculator");
     setLocked(true);
+    setQuickExited(true);
     if (typeof window !== "undefined") {
       window.history.replaceState(null, "", "/");
     }
   }, []);
 
   const triggerDecoy = useCallback(() => {
-    if (pathname === "/crisis") return; // PG-6: Never block crisis screen
+    if (pathname === "/resources" || pathname === "/crisis") return;
     const pg = getPrivacyGuardSettings();
     setDecoyMode(pg.decoy);
     setLocked(true);
   }, [pathname]);
 
   const copy = t(lang);
-  const isCrisisRoute = pathname === "/crisis";
+  const isResourcesRoute = pathname === "/resources" || pathname === "/crisis";
 
   return (
     <AntdRegistry>
@@ -138,15 +141,11 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             lockToDecoy: triggerDecoy,
           }}
         >
-          {locked && !isCrisisRoute ? (
+          {locked && (!isResourcesRoute || quickExited) ? (
             <DisguisedCalculator
               secretPin={secretPin}
               mode={decoyMode}
-              onUnlock={() => setLocked(false)}
-              onCrisisTap={() => {
-                setLocked(false);
-                router.push("/crisis");
-              }}
+              onUnlock={() => { setLocked(false); setQuickExited(false); }}
             />
           ) : (
             <div style={{ minHeight: "100vh", background: "#F7F5F0", paddingBottom: 84 }}>
@@ -184,17 +183,11 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                   </Space>
 
                   <Space size={8}>
-                    {!isCrisisRoute && (
-                      <Link href="/crisis">
-                        <Button
-                          size="middle"
-                          icon={<SafetyOutlined />}
-                          style={{ borderColor: "#3D6B5E", color: "#3D6B5E" }}
-                        >
-                          {copy.crisisHelp}
-                        </Button>
-                      </Link>
-                    )}
+                    <Link href={member ? (member.role === "member" ? "/community" : "/app") : "/onboarding"}>
+                      <Button type="primary" size="middle" icon={<TeamOutlined />}>
+                        {member ? (member.role === "member" ? copy.openCommunity : "My dashboard") : copy.joinCommunity}
+                      </Button>
+                    </Link>
                     <Button
                       danger
                       type="primary"
@@ -210,15 +203,14 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               </header>
 
               <main style={{ maxWidth: 880, margin: "0 auto", padding: "16px 14px" }}>
-                {!isCrisisRoute && pgActive && member && (
+                {!isResourcesRoute && pgActive && member && (
                   <PrivacyGuardMonitor active={pgActive && !locked} onTriggerDecoy={triggerDecoy} />
                 )}
                 {children}
               </main>
 
               {/* Mobile-first Bottom Navigation (UX-3) */}
-              {!isCrisisRoute && (
-                <nav
+              <nav
                   style={{
                     position: "fixed",
                     bottom: 0,
@@ -237,31 +229,31 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                       display: "flex",
                       justifyContent: "space-around",
                       alignItems: "center",
+                      gap: 2,
                     }}
                   >
-                    <Link href="/">
-                      <Button type={pathname === "/" ? "primary" : "text"} icon={<CompassOutlined />}>
-                        Home
-                      </Button>
-                    </Link>
-                    <Link href="/circles">
-                      <Button type={pathname.startsWith("/circles") ? "primary" : "text"} icon={<TeamOutlined />}>
-                        Circles
-                      </Button>
-                    </Link>
-                    <Link href="/companion">
-                      <Button type={pathname === "/companion" ? "primary" : "text"} icon={<MessageOutlined />}>
-                        AI Help
-                      </Button>
-                    </Link>
-                    <Link href="/settings">
-                      <Button type={pathname === "/settings" ? "primary" : "text"} icon={<SettingOutlined />}>
-                        Safety
-                      </Button>
-                    </Link>
+                    {member ? (
+                      <>
+                        <Link href="/app"><Button type={pathname === "/app" ? "primary" : "text"} icon={<CompassOutlined />} style={{ paddingInline: 4, fontSize: 12 }}>Home</Button></Link>
+                        {member.role === "member" && (
+                          <>
+                            <Link href="/community"><Button type={pathname === "/community" || pathname.startsWith("/circles") ? "primary" : "text"} icon={<TeamOutlined />} style={{ paddingInline: 4, fontSize: 12 }}>{copy.community}</Button></Link>
+                            <Link href="/evidence"><Button type={pathname === "/evidence" ? "primary" : "text"} icon={<LockOutlined />} style={{ paddingInline: 4, fontSize: 12 }}>Evidence</Button></Link>
+                            <Link href="/companion"><Button type={pathname === "/companion" ? "primary" : "text"} icon={<MessageOutlined />} style={{ paddingInline: 4, fontSize: 12 }}>AI Help</Button></Link>
+                          </>
+                        )}
+                        <Link href="/settings"><Button type={pathname === "/settings" ? "primary" : "text"} icon={<SettingOutlined />} style={{ paddingInline: 4, fontSize: 12 }}>Safety</Button></Link>
+                      </>
+                    ) : (
+                      <>
+                        <Link href="/"><Button type={pathname === "/" ? "primary" : "text"} icon={<CompassOutlined />} style={{ paddingInline: 4, fontSize: 12 }}>Home</Button></Link>
+                        <Link href="/awareness"><Button type={pathname === "/awareness" ? "primary" : "text"} icon={<BookOutlined />} style={{ paddingInline: 4, fontSize: 12 }}>Learn</Button></Link>
+                        <Link href="/resources"><Button type={pathname === "/resources" ? "primary" : "text"} icon={<SafetyOutlined />} style={{ paddingInline: 4, fontSize: 12 }}>Resources</Button></Link>
+                        <Link href="/onboarding"><Button type={pathname === "/onboarding" ? "primary" : "text"} icon={<TeamOutlined />} style={{ paddingInline: 4, fontSize: 12 }}>Join</Button></Link>
+                      </>
+                    )}
                   </div>
-                </nav>
-              )}
+              </nav>
 
               {/* First-launch Language Selector (Section 4.1) */}
               <Modal

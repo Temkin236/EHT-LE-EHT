@@ -45,11 +45,11 @@ export default function CompanionPage() {
         <Space orientation="vertical" size={12}>
           <Typography.Title level={4} style={{ margin: 0 }}>Private AI Companion</Typography.Title>
           <Typography.Text type="secondary">
-            Sign in anonymously to chat privately with the grounded safety companion, or access urgent crisis hotlines immediately without signing up.
+            Join to chat privately with the safety companion. The guide and support contacts are available without joining.
           </Typography.Text>
           <Space wrap>
             <Link href="/onboarding"><Button type="primary">Join Anonymously</Button></Link>
-            <Link href="/crisis"><Button>Urgent Crisis Help</Button></Link>
+            <Link href="/resources"><Button>Support resources</Button></Link>
           </Space>
         </Space>
       </Card>

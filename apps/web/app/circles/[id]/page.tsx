@@ -25,6 +25,7 @@ import {
   SendOutlined,
 } from "@ant-design/icons";
 import Link from "next/link";
+import { ProtectedPost } from "@/src/components/ProtectedPost";
 import { useParams } from "next/navigation";
 import { apiFetch } from "@/src/lib/api";
 import { useEhitApp } from "@/src/components/AppShell";
@@ -57,6 +58,7 @@ interface PostSubmitResult {
   post_status: string;
   reason: string;
   self_pii_warnings: string[];
+  redacted_preview?: string | null;
   post?: PostItem | null;
   private_crisis_guidance?: CrisisGuidance | null;
 }
@@ -71,6 +73,8 @@ export default function CircleDetailPage() {
   const [disappearHours, setDisappearHours] = useState<number | undefined>(undefined);
   const [submitting, setSubmitting] = useState(false);
   const [piiModalWarnings, setPiiModalWarnings] = useState<string[] | null>(null);
+  const [redactedPreview, setRedactedPreview] = useState<string | null>(null);
+  const [riskAcknowledged, setRiskAcknowledged] = useState(false);
   const [privateCrisis, setPrivateCrisis] = useState<CrisisGuidance | null>(null);
   const [blockedReason, setBlockedReason] = useState<string | null>(null);
   const [handoffOpen, setHandoffOpen] = useState(false);
@@ -122,6 +126,8 @@ export default function CircleDetailPage() {
 
       if (res.action === "warn_self_pii") {
         setPiiModalWarnings(res.self_pii_warnings);
+        setRedactedPreview(res.redacted_preview || null);
+        setRiskAcknowledged(false);
         return;
       }
 
@@ -132,6 +138,7 @@ export default function CircleDetailPage() {
       }
 
       setPiiModalWarnings(null);
+      setRedactedPreview(null);
       setBody("");
 
       if (res.private_crisis_guidance) {
@@ -163,6 +170,14 @@ export default function CircleDetailPage() {
     } catch {
       // ignore
     }
+  };
+
+  const useRedactedDraft = () => {
+    if (!redactedPreview || redactedPreview === body.trim()) return;
+    setBody(redactedPreview);
+    setPiiModalWarnings(null);
+    setRedactedPreview(null);
+    setRiskAcknowledged(false);
   };
 
   const submitConsultation = async (vals: { category: string; shared_note?: string; opt_in_confirmed: boolean }) => {
@@ -214,6 +229,19 @@ export default function CircleDetailPage() {
       msgApi.error(err instanceof Error ? err.message : "Failed to appeal.");
     }
   };
+
+  if (!member || member.role !== "member") {
+    return (
+      <Card>
+        <Space orientation="vertical" size={12}>
+          <Typography.Title level={3} style={{ margin: 0 }}>Join to read circle posts</Typography.Title>
+          <Typography.Text>Circle conversations are available to members who have joined that circle.</Typography.Text>
+          <Link href="/onboarding"><Button type="primary">Join the community</Button></Link>
+          <Link href="/awareness"><Button>Read public safety guidance</Button></Link>
+        </Space>
+      </Card>
+    );
+  }
 
   return (
     <Space orientation="vertical" size={16} style={{ width: "100%" }}>
@@ -272,6 +300,13 @@ export default function CircleDetailPage() {
       {/* Composer */}
       <Card title="Share Anonymously">
         <Space orientation="vertical" size={10} style={{ width: "100%" }}>
+          <Alert
+            type="info"
+            showIcon
+            title="Pause before you share"
+            description="Names, phone numbers, usernames, workplaces, and locations can reveal who you are. Keep original details in private evidence and share a safer version here. Another member can still photograph or screenshot a visible post."
+          />
+          <Link href="/awareness">Read safety guidance before sharing</Link>
           <Input.TextArea
             rows={4}
             value={body}
@@ -309,7 +344,8 @@ export default function CircleDetailPage() {
         <Card title="Your Posts Pending Review / Hidden">
           <Space orientation="vertical" size={10} style={{ width: "100%" }}>
             {myHidden.map((p) => (
-              <Card key={p.id} size="small">
+              <ProtectedPost key={p.id}>
+              <Card size="small">
                 <Space orientation="vertical" size={6} style={{ width: "100%" }}>
                   <Tag color={p.status === "held_review" ? "orange" : "red"}>{p.status}</Tag>
                   <Typography.Text>{p.body}</Typography.Text>
@@ -318,15 +354,24 @@ export default function CircleDetailPage() {
                   </Button>
                 </Space>
               </Card>
+              </ProtectedPost>
             ))}
           </Space>
         </Card>
       )}
 
+      <Alert
+        type="info"
+        showIcon
+        title="Posts stay inside joined circles"
+        description="Text selection, copying, and printing are limited here. Screenshots or photos of a screen cannot be reliably blocked by a website, so remove identifying details before posting."
+      />
+
       {/* Circle Feed */}
       <Space orientation="vertical" size={12} style={{ width: "100%" }}>
         {posts.map((post) => (
-          <Card key={post.id} style={{ borderRadius: 14 }}>
+          <ProtectedPost key={post.id}>
+          <Card style={{ borderRadius: 14 }}>
             <Space orientation="vertical" size={8} style={{ width: "100%" }}>
               <Space wrap>
                 <Tag color="purple">{post.author_handle}</Tag>
@@ -349,6 +394,7 @@ export default function CircleDetailPage() {
               </Space>
             </Space>
           </Card>
+          </ProtectedPost>
         ))}
       </Space>
 
@@ -359,17 +405,31 @@ export default function CircleDetailPage() {
         onCancel={() => setPiiModalWarnings(null)}
         footer={[
           <Button key="edit" type="primary" onClick={() => setPiiModalWarnings(null)}>
-            Edit & Remove Details
+            Edit My Draft
           </Button>,
-          <Button key="force" onClick={() => submitPost(true)} loading={submitting}>
-            Post Anyway
+          <Button key="redact" onClick={useRedactedDraft} disabled={!redactedPreview || redactedPreview === body.trim()}>
+            Use Safer Version
+          </Button>,
+          <Button key="force" danger onClick={() => submitPost(true)} disabled={!riskAcknowledged} loading={submitting}>
+            Share Original Anyway
           </Button>,
         ]}
       >
-        <Space orientation="vertical" size={8}>
+        <Space orientation="vertical" size={10} style={{ width: "100%" }}>
+          <Typography.Text>
+            The site limits copying, but another person can still capture a screenshot or photo of a post. Removing identifying details protects your privacy while you ask for support.
+          </Typography.Text>
           {piiModalWarnings?.map((w, i) => (
             <Alert key={i} type="warning" title={w} />
           ))}
+          {redactedPreview && redactedPreview !== body.trim() && (
+            <Card size="small" title="Safer draft preview">
+              <Typography.Text>{redactedPreview}</Typography.Text>
+            </Card>
+          )}
+          <Checkbox checked={riskAcknowledged} onChange={(event) => setRiskAcknowledged(event.target.checked)}>
+            I understand that sharing the original could reveal personal details to other members.
+          </Checkbox>
         </Space>
       </Modal>
 
@@ -380,7 +440,7 @@ export default function CircleDetailPage() {
         footer={null}
         onCancel={() => setHandoffOpen(false)}
       >
-        <Form layout="vertical" onFinish={submitConsultation} initialValues={{ category: "blackmail", opt_in_confirmed: true }}>
+        <Form layout="vertical" onFinish={submitConsultation} initialValues={{ category: "blackmail", opt_in_confirmed: false }}>
           <Form.Item label="Topic" name="category" rules={[{ required: true }]}>
             <Select
               options={[

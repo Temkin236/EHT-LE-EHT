@@ -16,6 +16,7 @@ _GENERIC_PHONE_RE = re.compile(r"(?<!\d)(?:\+?\d[\d\s-]{7,13}\d)(?!\d)")
 _EMAIL_RE = re.compile(r"\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}\b")
 _URL_RE = re.compile(r"(?:https?://\S+|(?:t\.me|telegram\.me)/\S+)", re.IGNORECASE)
 _AT_HANDLE_RE = re.compile(r"(?<!\w)@[A-Za-z0-9_]{3,32}\b")
+_SELF_PLACE_RE = re.compile(r"\b(i\s+(?:work\s+at|live\s+in)\s+)([^\n,.!?;]+)", re.IGNORECASE)
 
 # Self-disclosure patterns in English, Amharic (Ge'ez & Latin), Afaan Oromo, Tigrinya, Somali
 _SELF_NAME_PATTERNS = [
@@ -67,6 +68,7 @@ def scan_and_scrub_pii(text: str) -> PiiScanResult:
 
     if _URL_RE.search(redacted):
         found.append("url_or_link")
+        has_contact = True
         redacted = _URL_RE.sub("[LINK]", redacted)
 
     if _AT_HANDLE_RE.search(redacted):
@@ -88,11 +90,18 @@ def scan_and_scrub_pii(text: str) -> PiiScanResult:
                 found.append("self_contact_or_location")
             has_self = True
 
-    if has_self or ("phone_number" in found and not _THIRD_PARTY_NAME_RE.search(text)):
+    if _SELF_PLACE_RE.search(redacted):
+        redacted = _SELF_PLACE_RE.sub(r"\1[PLACE]", redacted)
+        found.append("self_contact_or_location")
+        has_self = True
+
+    if has_self or has_contact:
         if "phone_number" in found:
-            warnings.append("Your message appears to include a phone number. Remove phone numbers to protect your anonymity.")
+            warnings.append("A phone number can identify you or someone else. Remove it before posting publicly.")
         if "email" in found or "social_handle" in found:
-            warnings.append("Your message includes an email or @username that could identify you.")
+            warnings.append("An email or @username could identify you or someone else in this community.")
+        if "url_or_link" in found:
+            warnings.append("A link may reveal an account, location, or private conversation. Check it before sharing.")
         if "self_name" in found or "self_contact_or_location" in found:
             warnings.append("Your message appears to mention your name, workplace, or area. Consider removing identifying details before posting.")
 

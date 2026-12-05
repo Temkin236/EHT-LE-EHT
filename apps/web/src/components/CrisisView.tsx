@@ -28,15 +28,6 @@ const OFFLINE_FALLBACK_SERVICES: ReferralItem[] = [
     description: "Free legal aid and rights guidance for women facing harassment, blackmail, or violence.",
   },
   {
-    id: "ref-police-991",
-    name: "Ethiopian Police Emergency",
-    category: "emergency",
-    phone: "991",
-    availability: "24/7 Emergency",
-    last_verified_at: "2026-12-01",
-    description: "Immediate emergency police response if you are in physical danger.",
-  },
-  {
     id: "ref-elida-9043",
     name: "EliDA Support Line",
     category: "psychosocial",
@@ -45,36 +36,17 @@ const OFFLINE_FALLBACK_SERVICES: ReferralItem[] = [
     last_verified_at: "2026-12-01",
     description: "Confidential emotional support and service referrals.",
   },
-  {
-    id: "ref-msi-8844",
-    name: "MSI Ethiopia Care Helpline",
-    category: "medical_psychosocial",
-    phone: "8844",
-    availability: "Helpline",
-    last_verified_at: "2026-12-01",
-    description: "Confidential health and care referrals.",
-  },
-  {
-    id: "ref-antitrafficking-8797",
-    name: "Anti-Trafficking & Exploitation Hotline",
-    category: "shelter_ngo",
-    phone: "8797",
-    availability: "Helpline",
-    last_verified_at: "2026-12-01",
-    description: "Support for coercion and online exploitation.",
-  },
 ];
 
 const OFFLINE_STEPS = [
   "Do not pay money or send more photos/videos if someone is blackmailing you.",
   "Save screenshots showing usernames, links, phone numbers, and dates.",
   "Turn on two-factor authentication (2FA) and remove unfamiliar devices in Telegram/email.",
-  "Reach out to EWLA (7711), EliDA (9043), or 991 if you are in physical danger.",
+  "If you want help understanding your options, contact a legal aid or emotional support service.",
 ];
 
 /**
- * Unauthenticated GREEN Crisis Help view (UX-1, UX-2, UX-6, PG-6).
- * Zero data collected, large one-handed tap targets, no pop-ups or clutter.
+ * Public resources for online harassment, account safety, and support contacts.
  */
 export function CrisisView({ lang }: { lang: LanguageCode }) {
   const copy = t(lang);
@@ -86,7 +58,10 @@ export function CrisisView({ lang }: { lang: LanguageCode }) {
     apiFetch<{ services: ReferralItem[]; safe_steps: string[] }>(`/referrals?lang=${lang}`)
       .then((res) => {
         if (!active) return;
-        if (res.services?.length) setServices(res.services);
+        if (res.services?.length) {
+          const onlineSupport = res.services.filter((svc) => svc.category === "legal_aid" || svc.category === "psychosocial");
+          if (onlineSupport.length) setServices(onlineSupport);
+        }
         if (res.safe_steps?.length) setSteps(res.safe_steps);
       })
       .catch(() => {
@@ -103,7 +78,7 @@ export function CrisisView({ lang }: { lang: LanguageCode }) {
         <Link href="/">
           <Button icon={<ArrowLeftOutlined />}>{copy.backHome}</Button>
         </Link>
-        <Tag color="green">GREEN · {copy.noLoginNeeded}</Tag>
+        <Tag color="green">Public information</Tag>
       </div>
 
       <Card style={{ borderColor: "#D8E4DD", background: "#F5F8F6" }}>
@@ -112,7 +87,7 @@ export function CrisisView({ lang }: { lang: LanguageCode }) {
             <SafetyOutlined style={{ color: "#3D6B5E", marginRight: 8 }} />
             {copy.crisisHelp}
           </Typography.Title>
-          <Typography.Text type="secondary">{copy.noLoginNeeded}</Typography.Text>
+          <Typography.Text type="secondary">Practical steps for online harassment, stalking, blackmail, and protecting accounts. You can browse without joining.</Typography.Text>
         </Space>
       </Card>
 
@@ -132,7 +107,7 @@ export function CrisisView({ lang }: { lang: LanguageCode }) {
                   {svc.description}
                 </Typography.Text>
                 <Typography.Text type="secondary" style={{ fontSize: 11 }}>
-                  {svc.availability} · Verified {svc.last_verified_at}
+                  {svc.availability} · Listing dated {svc.last_verified_at}; confirm availability before relying on it.
                 </Typography.Text>
               </div>
               <Button
@@ -141,8 +116,8 @@ export function CrisisView({ lang }: { lang: LanguageCode }) {
                 icon={<PhoneOutlined />}
                 href={`tel:${svc.phone}`}
                 style={{
-                  background: svc.category === "emergency" ? "#9E3B42" : "#3D6B5E",
-                  borderColor: svc.category === "emergency" ? "#9E3B42" : "#3D6B5E",
+                  background: "#3D6B5E",
+                  borderColor: "#3D6B5E",
                   minWidth: 132,
                   height: 50,
                   fontSize: 16,

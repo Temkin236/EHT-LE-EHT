@@ -3,7 +3,9 @@
 import React, { useEffect, useState } from "react";
 import { Alert, Button, Card, Divider, Input, Modal, Select, Space, Switch, Typography, message } from "antd";
 import { DeleteOutlined, DownloadOutlined, LockOutlined, SettingOutlined } from "@ant-design/icons";
+import Link from "next/link";
 import { apiFetch } from "@/src/lib/api";
+import { deleteEvidenceVault } from "@/src/lib/evidence-vault";
 import { useEhitApp } from "@/src/components/AppShell";
 import { PrivacyGuardEnrollment } from "@/src/components/PrivacyGuard";
 import { LANGUAGES, type LanguageCode } from "@/src/lib/i18n";
@@ -73,15 +75,35 @@ export default function SettingsPage() {
   const deleteAccount = async () => {
     try {
       await apiFetch("/auth/me", { method: "DELETE", auth: true });
+      let vaultDeleted = true;
+      try {
+        if (member) await deleteEvidenceVault(member.id);
+      } catch {
+        vaultDeleted = false;
+      }
       wipeSensitiveDeviceState(true);
       clearFaceTemplate();
       refreshMember();
       setConfirmDeleteOpen(false);
-      msgApi.success("Your account and all associated posts were permanently deleted.");
+      if (vaultDeleted) msgApi.success("Account, posts, and this device's evidence vault deleted.");
+      else msgApi.warning("Server account deleted. This browser could not remove its encrypted vault; clear this site's browser data.");
     } catch (err) {
       msgApi.error(err instanceof Error ? err.message : "Delete failed.");
     }
   };
+
+  if (!member) {
+    return (
+      <Card>
+        <Space orientation="vertical" size={12}>
+          <Typography.Title level={3} style={{ margin: 0 }}>Member safety settings</Typography.Title>
+          <Typography.Text>Join to set up device privacy controls and manage your account.</Typography.Text>
+          <Link href="/onboarding"><Button type="primary">Join the community</Button></Link>
+          <Link href="/resources"><Button>Public support resources</Button></Link>
+        </Space>
+      </Card>
+    );
+  }
 
   return (
     <Space orientation="vertical" size={16} style={{ width: "100%" }}>
@@ -179,7 +201,7 @@ export default function SettingsPage() {
             <Alert
               type="warning"
               title="Permanent Deletion"
-              description="Deleting your account removes your handle, posts, reactions, consultations, and device companion history."
+              description="Deleting your account removes your server account and content, device companion history, and this browser's encrypted evidence vault. Download any report or original screenshot you need before deleting."
             />
             <Space wrap>
               <Button icon={<DownloadOutlined />} onClick={exportData}>

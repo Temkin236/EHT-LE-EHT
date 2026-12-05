@@ -11,3 +11,6 @@ passlib[argon2]
 cryptography
 httpx
 google-genai
+pillow
+pytesseract
+reportlab

@@ -20,6 +20,9 @@ from app.core.config import get_settings
 from app.core.rate_limit import posting_limiter, registration_limiter
 from app.db.session import get_db, init_db_and_seed
 from app.main import create_app
+from app.services.llm_client import reset_failover_state
+
+_LLM_ENV_KEYS = ("GEMINI_API_KEY", "GEMINI_API_KEYS", "GROQ_API_KEY", "GROQ_API_KEY_2", "GROQ_API_KEYS")
 
 
 class ApiTestCase(unittest.TestCase):
@@ -27,12 +30,14 @@ class ApiTestCase(unittest.TestCase):
         self._tmpdir = tempfile.TemporaryDirectory()
         db_path = Path(self._tmpdir.name) / "test.db"
         self._prev_db_url = os.environ.get("DATABASE_URL")
-        self._prev_gemini = os.environ.get("GEMINI_API_KEY")
+        self._prev_llm_env = {k: os.environ.get(k) for k in _LLM_ENV_KEYS}
         self._prev_admin = os.environ.get("ADMIN_BOOTSTRAP_TOKEN")
         os.environ["DATABASE_URL"] = f"sqlite:///{db_path}"
-        os.environ["GEMINI_API_KEY"] = ""
+        for k in _LLM_ENV_KEYS:
+            os.environ[k] = ""
         os.environ["ADMIN_BOOTSTRAP_TOKEN"] = "demo-admin-pin"
         get_settings.cache_clear()
+        reset_failover_state()
         registration_limiter.reset()
         posting_limiter.reset()
 
@@ -69,15 +74,17 @@ class ApiTestCase(unittest.TestCase):
             os.environ.pop("DATABASE_URL", None)
         else:
             os.environ["DATABASE_URL"] = self._prev_db_url
-        if self._prev_gemini is None:
-            os.environ.pop("GEMINI_API_KEY", None)
-        else:
-            os.environ["GEMINI_API_KEY"] = self._prev_gemini
+        for k, prev in self._prev_llm_env.items():
+            if prev is None:
+                os.environ.pop(k, None)
+            else:
+                os.environ[k] = prev
         if self._prev_admin is None:
             os.environ.pop("ADMIN_BOOTSTRAP_TOKEN", None)
         else:
             os.environ["ADMIN_BOOTSTRAP_TOKEN"] = self._prev_admin
         get_settings.cache_clear()
+        reset_failover_state()
 
     def register_fayda_member(
         self,

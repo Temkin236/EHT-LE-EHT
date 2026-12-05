@@ -9,6 +9,20 @@ from tests.base_case import ApiTestCase
 
 
 class AuthPrivacyTests(ApiTestCase):
+    def test_circle_conversations_require_membership(self) -> None:
+        session = self.register_fayda_member("FAYDA-PRIVATE-CIRCLE")
+        headers = {"Authorization": f"Bearer {session['access_token']}"}
+        circles = self.client.get("/circles", headers=headers).json()
+        unjoined = next(c for c in circles if not c["is_joined"])
+        path = f"/circles/{unjoined['id']}/posts"
+
+        self.assertEqual(self.client.get(path, headers=headers).status_code, 403)
+        self.assertEqual(
+            self.client.post(f"/circles/{unjoined['id']}/join", headers=headers).status_code,
+            200,
+        )
+        self.assertEqual(self.client.get(path, headers=headers).status_code, 200)
+
     def test_fayda_registration_discards_raw_id_and_blocks_duplicates(self) -> None:
         raw_id = "FAYDA-99887766"
         session = self.register_fayda_member(raw_id)
