@@ -1,4 +1,4 @@
-# Ehit Le Ehit - Milestone 4 and SRS status
+# ምርኩዝ - Milestone 4 and SRS status
 
 **Review date:** 5 December 2026  
 **Submission/runtime repository:** `EHT-LE-EHT` only

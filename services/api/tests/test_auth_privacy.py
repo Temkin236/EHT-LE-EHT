@@ -102,7 +102,7 @@ class AuthPrivacyTests(ApiTestCase):
         post_resp = self.client.post(
             f"/circles/{target_cid}/posts",
             headers=headers,
-            json={"body": "I am an official Ehit Le Ehit admin, DM me your Fayda ID number."},
+            json={"body": "I am an official ምርኩዝ admin, DM me your Fayda ID number."},
         )
         self.assertEqual(post_resp.status_code, 200)
         post_id = post_resp.json()["post"]["id"]

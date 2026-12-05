@@ -1,15 +1,98 @@
 "use client";
 
-import React, { useState } from "react";
-import { Card, Space, Typography } from "antd";
-import { LockOutlined } from "@ant-design/icons";
+import React, { useMemo, useState } from "react";
+import { Alert, Button, Card, Input, Space, Tag, Typography } from "antd";
+import {
+  BookOutlined,
+  CompassOutlined,
+  HeartOutlined,
+  SearchOutlined,
+  SettingOutlined,
+  UnorderedListOutlined,
+} from "@ant-design/icons";
+import type { DecoyScreenMode } from "@/src/lib/storage";
 
 interface DisguisedCalculatorProps {
   secretPin: string;
   onUnlock: () => void;
   title?: string;
-  mode?: "calculator" | "notes";
+  mode?: DecoyScreenMode;
 }
+
+interface RecipeItem {
+  id: string;
+  title: string;
+  category: "Ethiopian" | "Quick Meals" | "Baking";
+  prepMinutes: number;
+  baseServings: number;
+  summary: string;
+  ingredients: { amount: number; unit: string; name: string }[];
+  steps: string[];
+}
+
+const RECIPES: RecipeItem[] = [
+  {
+    id: "misir-wot",
+    title: "Spiced Red Lentil Stew (Misir Wot)",
+    category: "Ethiopian",
+    prepMinutes: 35,
+    baseServings: 4,
+    summary: "Comforting red lentils simmered slowly with caramelized onions, garlic, ginger, and warm berbere.",
+    ingredients: [
+      { amount: 250, unit: "g", name: "split red lentils, rinsed" },
+      { amount: 2, unit: "large", name: "red onions, finely diced" },
+      { amount: 3, unit: "tbsp", name: "cooking oil or spiced butter" },
+      { amount: 2, unit: "tbsp", name: "berbere spice blend" },
+      { amount: 3, unit: "cloves", name: "garlic, minced" },
+      { amount: 750, unit: "ml", name: "warm water or broth" },
+    ],
+    steps: [
+      "Cook diced red onions in a pot over medium-low heat for 8 minutes until soft.",
+      "Stir in oil, minced garlic, and berbere paste for 3 minutes until fragrant.",
+      "Add rinsed lentils and warm water; cover and simmer gently for 20 minutes until tender.",
+    ],
+  },
+  {
+    id: "garlic-pasta",
+    title: "Lemon Garlic Herb Pasta",
+    category: "Quick Meals",
+    prepMinutes: 20,
+    baseServings: 2,
+    summary: "Fast weekday skillet pasta tossed with olive oil, sautéed garlic, fresh parsley, and lemon zest.",
+    ingredients: [
+      { amount: 200, unit: "g", name: "spaghetti or penne pasta" },
+      { amount: 3, unit: "tbsp", name: "olive oil" },
+      { amount: 4, unit: "cloves", name: "garlic, thinly sliced" },
+      { amount: 1, unit: "whole", name: "lemon (zest and juice)" },
+      { amount: 20, unit: "g", name: "fresh parsley, chopped" },
+    ],
+    steps: [
+      "Boil pasta in salted water until al dente, saving a splash of pasta water.",
+      "Warm olive oil and sauté sliced garlic gently until lightly golden.",
+      "Toss drained pasta with lemon, chopped parsley, black pepper, and reserved water.",
+    ],
+  },
+  {
+    id: "oat-pancakes",
+    title: "Warm Spiced Oat Pancakes",
+    category: "Baking",
+    prepMinutes: 15,
+    baseServings: 2,
+    summary: "Soft skillet pancakes made with rolled oats, mashed banana, cinnamon, and milk.",
+    ingredients: [
+      { amount: 120, unit: "g", name: "rolled oats, blended fine" },
+      { amount: 1, unit: "ripe", name: "banana, mashed" },
+      { amount: 180, unit: "ml", name: "milk or oat milk" },
+      { amount: 1, unit: "tsp", name: "baking powder" },
+      { amount: 0.5, unit: "tsp", name: "ground cinnamon" },
+    ],
+    steps: [
+      "Whisk oat flour, baking powder, and cinnamon in a mixing bowl.",
+      "Fold in mashed banana and milk until smooth and rest 3 minutes.",
+      "Cook ladles on a lightly oiled skillet for 2 minutes per side until golden.",
+    ],
+  },
+];
 
 const KEYS = [
   "7", "8", "9", "/",
@@ -35,63 +118,382 @@ function safeEval(expr: string): string {
   }
 }
 
+function formatScaledAmount(amount: number, baseServings: number, servings: number): string {
+  const scaled = (amount * servings) / baseServings;
+  const rounded = Math.round(scaled * 10) / 10;
+  return Number.isInteger(rounded) ? String(rounded) : rounded.toFixed(1);
+}
+
+const OVERLAY_STYLE: React.CSSProperties = {
+  position: "fixed",
+  inset: 0,
+  zIndex: 9999,
+  minHeight: "100dvh",
+  background: "#F7F5F0",
+  padding: 20,
+  display: "flex",
+  alignItems: "center",
+  justifyContent: "center",
+  overflowY: "auto",
+};
+
+const CARD_STYLE: React.CSSProperties = {
+  maxWidth: 420,
+  width: "100%",
+  borderRadius: 20,
+  background: "#FCFBF8",
+  borderColor: "#E5DFD3",
+};
+
 /**
- * Disguised mode & Privacy Guard decoy screen (UX-4, FR-10.2, PG-4, PG-5).
- * Entering the secret code + '=' unlocks the app; any wrong code behaves as a normal calculator.
+ * Full-screen decoy interface.
+ * "recipe" uses the exact same top-bar + 880px content + bottom-nav UI shell as the main
+ * application so only the visible content changes; "calculator" and "notes" remain selectable.
  */
 export function DisguisedCalculator({
   secretPin,
   onUnlock,
-  mode = "calculator",
+  mode = "recipe",
 }: DisguisedCalculatorProps) {
   const [display, setDisplay] = useState("0");
-  const [noteText, setNoteText] = useState("Grocery list:\n- Teff\n- Coffee\n- Berbere\n- Onions");
-  const [pinEntry, setPinEntry] = useState("");
+  const [noteText, setNoteText] = useState(
+    "Weekly Groceries & Tasks:\n- Teff flour (2 kg)\n- Coffee beans\n- Berbere & lentils\n- Onions & tomatoes\n- Utility bill due Friday"
+  );
+  const [searchEntry, setSearchEntry] = useState("");
+  const [selectedRecipeId, setSelectedRecipeId] = useState<string>(RECIPES[0].id);
+  const [servings, setServings] = useState<number>(RECIPES[0].baseServings);
+  const [recipeTab, setRecipeTab] = useState<"home" | "saved" | "pantry">("home");
+  const [savedIds, setSavedIds] = useState<string[]>(["misir-wot"]);
+
+  const visibleRecipes = useMemo(() => {
+    const q = searchEntry.trim().toLowerCase();
+    const base = recipeTab === "saved" ? RECIPES.filter((r) => savedIds.includes(r.id)) : RECIPES;
+    if (!q || q === secretPin.toLowerCase()) return base.length ? base : RECIPES;
+    return base.filter(
+      (r) =>
+        r.title.toLowerCase().includes(q) ||
+        r.category.toLowerCase().includes(q) ||
+        r.ingredients.some((i) => i.name.toLowerCase().includes(q))
+    );
+  }, [searchEntry, secretPin, recipeTab, savedIds]);
+
+  const activeRecipe = useMemo(
+    () => visibleRecipes.find((r) => r.id === selectedRecipeId) || visibleRecipes[0] || RECIPES[0],
+    [visibleRecipes, selectedRecipeId]
+  );
+
+  if (mode === "recipe") {
+    const isSaved = savedIds.includes(activeRecipe.id);
+    return (
+      <div
+        role="region"
+        aria-label="Everyday Recipes"
+        style={{
+          position: "fixed",
+          inset: 0,
+          zIndex: 9999,
+          minHeight: "100dvh",
+          background: "#F7F5F0",
+          paddingBottom: 84,
+          overflowY: "auto",
+        }}
+      >
+        {/* Same sticky top bar structure as AppShell, with harmless Kitchen/Recipe content */}
+        <header
+          style={{
+            position: "sticky",
+            top: 0,
+            zIndex: 50,
+            background: "#FCFBF8",
+            borderBottom: "1px solid #E5DFD3",
+            padding: "10px 14px",
+          }}
+        >
+          <div
+            style={{
+              maxWidth: 880,
+              margin: "0 auto",
+              display: "flex",
+              alignItems: "center",
+              justifyContent: "space-between",
+              gap: 8,
+              flexWrap: "wrap",
+            }}
+          >
+            <Space size={8}>
+              <Typography.Text style={{ fontWeight: 700, fontSize: 17, color: "#5B3E6B" }}>
+                Kitchen Notebook
+              </Typography.Text>
+              <Tag color="purple" style={{ margin: 0 }}>
+                Home Cooking
+              </Tag>
+            </Space>
+
+            <Space size={8}>
+              <Button
+                type="primary"
+                size="middle"
+                icon={<BookOutlined />}
+                onClick={() => setRecipeTab("home")}
+              >
+                All Recipes
+              </Button>
+              <Button
+                size="middle"
+                icon={<HeartOutlined />}
+                onClick={() => setRecipeTab(recipeTab === "saved" ? "home" : "saved")}
+              >
+                Saved ({savedIds.length})
+              </Button>
+            </Space>
+          </div>
+        </header>
+
+        {/* Same 880px centered main container & card styling */}
+        <main style={{ maxWidth: 880, margin: "0 auto", padding: "16px 14px" }}>
+          <Space orientation="vertical" size={16} style={{ width: "100%" }}>
+            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 8 }}>
+              <Typography.Title level={3} style={{ margin: 0 }}>
+                <BookOutlined /> Everyday Recipes
+              </Typography.Title>
+              <Button
+                size="small"
+                onClick={() => {
+                  setSavedIds((prev) =>
+                    prev.includes(activeRecipe.id)
+                      ? prev.filter((id) => id !== activeRecipe.id)
+                      : [...prev, activeRecipe.id]
+                  );
+                }}
+              >
+                {isSaved ? "Remove from Saved" : "Save Recipe"}
+              </Button>
+            </div>
+
+            <Alert
+              type="info"
+              showIcon
+              title="Home Pantry & Meal Ideas"
+              description="Scale ingredients per serving, browse quick weekday meals, or save favorites for your weekly cooking plan."
+            />
+
+            <Card style={{ borderRadius: 16 }}>
+              <Space orientation="vertical" size={12} style={{ width: "100%" }}>
+                <Space wrap>
+                  {RECIPES.map((recipe) => (
+                    <Button
+                      key={recipe.id}
+                      type={activeRecipe.id === recipe.id ? "primary" : "default"}
+                      onClick={() => {
+                        setSelectedRecipeId(recipe.id);
+                        setServings(recipe.baseServings);
+                        setRecipeTab("home");
+                      }}
+                    >
+                      {recipe.title}
+                    </Button>
+                  ))}
+                </Space>
+
+                {recipeTab === "pantry" ? (
+                  <Card size="small" style={{ background: "#EFEAE0", border: "none", borderRadius: 12 }}>
+                    <Typography.Text strong style={{ display: "block", marginBottom: 6 }}>
+                      Weekly Pantry Checklist
+                    </Typography.Text>
+                    <ul style={{ paddingLeft: 18, margin: 0, lineHeight: 1.7 }}>
+                      <li>Red lentils, chickpeas, and teff flour</li>
+                      <li>Red onions, garlic, ginger, and fresh parsley</li>
+                      <li>Berbere, cinnamon, olive oil, and lemons</li>
+                      <li>Rolled oats, ripe bananas, and spaghetti</li>
+                    </ul>
+                  </Card>
+                ) : (
+                  <>
+                    <div
+                      style={{
+                        background: "#EFEAE0",
+                        borderRadius: 12,
+                        padding: "14px 16px",
+                      }}
+                    >
+                      <Space wrap style={{ width: "100%", justifyContent: "space-between" }}>
+                        <div>
+                          <Tag style={{ marginBottom: 6 }}>{activeRecipe.category}</Tag>
+                          <Typography.Title level={4} style={{ margin: 0 }}>
+                            {activeRecipe.title}
+                          </Typography.Title>
+                          <Typography.Text type="secondary" style={{ fontSize: 13 }}>
+                            Prep &amp; cook time: {activeRecipe.prepMinutes} minutes
+                          </Typography.Text>
+                        </div>
+                        <Space size={6}>
+                          <Typography.Text type="secondary">Servings:</Typography.Text>
+                          <Button size="small" onClick={() => setServings((s) => Math.max(1, s - 1))}>-</Button>
+                          <Typography.Text strong>{servings}</Typography.Text>
+                          <Button size="small" onClick={() => setServings((s) => Math.min(12, s + 1))}>+</Button>
+                        </Space>
+                      </Space>
+                    </div>
+
+                    <Typography.Text>{activeRecipe.summary}</Typography.Text>
+
+                    <Card size="small" style={{ background: "#FCFBF8" }}>
+                      <Typography.Text strong style={{ display: "block", marginBottom: 6 }}>
+                        Ingredients
+                      </Typography.Text>
+                      <ul style={{ paddingLeft: 20, margin: 0, lineHeight: 1.75 }}>
+                        {activeRecipe.ingredients.map((item) => (
+                          <li key={item.name}>
+                            <strong>
+                              {formatScaledAmount(item.amount, activeRecipe.baseServings, servings)} {item.unit}
+                            </strong>{" "}
+                            {item.name}
+                          </li>
+                        ))}
+                      </ul>
+                    </Card>
+
+                    <Card size="small" style={{ background: "#FCFBF8" }}>
+                      <Typography.Text strong style={{ display: "block", marginBottom: 6 }}>
+                        Preparation Steps
+                      </Typography.Text>
+                      <ol style={{ paddingLeft: 20, margin: 0, lineHeight: 1.75 }}>
+                        {activeRecipe.steps.map((step, idx) => (
+                          <li key={idx}>{step}</li>
+                        ))}
+                      </ol>
+                    </Card>
+                  </>
+                )}
+
+                <Input
+                  aria-label="Search recipes"
+                  size="large"
+                  prefix={<SearchOutlined />}
+                  placeholder="Search recipes or ingredients..."
+                  value={searchEntry}
+                  onChange={(e) => {
+                    const next = e.target.value;
+                    setSearchEntry(next);
+                    if (next === secretPin) {
+                      setSearchEntry("");
+                      onUnlock();
+                    }
+                  }}
+                />
+              </Space>
+            </Card>
+          </Space>
+        </main>
+
+        {/* Same fixed bottom navigation bar as AppShell */}
+        <nav
+          style={{
+            position: "fixed",
+            bottom: 0,
+            left: 0,
+            right: 0,
+            background: "#FCFBF8",
+            borderTop: "1px solid #E5DFD3",
+            padding: "8px 10px",
+            zIndex: 50,
+          }}
+        >
+          <div
+            style={{
+              maxWidth: 880,
+              margin: "0 auto",
+              display: "flex",
+              justifyContent: "space-around",
+              alignItems: "center",
+              gap: 2,
+            }}
+          >
+            <Button
+              type={recipeTab === "home" ? "primary" : "text"}
+              icon={<CompassOutlined />}
+              style={{ paddingInline: 4, fontSize: 12 }}
+              onClick={() => setRecipeTab("home")}
+            >
+              Recipes
+            </Button>
+            <Button
+              type={recipeTab === "saved" ? "primary" : "text"}
+              icon={<HeartOutlined />}
+              style={{ paddingInline: 4, fontSize: 12 }}
+              onClick={() => setRecipeTab("saved")}
+            >
+              Saved
+            </Button>
+            <Button
+              type={recipeTab === "pantry" ? "primary" : "text"}
+              icon={<UnorderedListOutlined />}
+              style={{ paddingInline: 4, fontSize: 12 }}
+              onClick={() => setRecipeTab("pantry")}
+            >
+              Pantry
+            </Button>
+            <Button
+              type="text"
+              icon={<SettingOutlined />}
+              style={{ paddingInline: 4, fontSize: 12 }}
+              onClick={() => setServings(activeRecipe.baseServings)}
+            >
+              Reset
+            </Button>
+          </div>
+        </nav>
+      </div>
+    );
+  }
 
   if (mode === "notes") {
     return (
-      <div className="decoy-screen">
-        <Card style={{ maxWidth: 420, width: "100%", borderRadius: 16 }}>
+      <div role="region" aria-label="Quick Notes" style={OVERLAY_STYLE}>
+        <Card style={CARD_STYLE}>
           <Space orientation="vertical" style={{ width: "100%" }} size={12}>
-            <Typography.Title level={4} style={{ margin: 0 }}>
-              Quick Notes
-            </Typography.Title>
+            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8 }}>
+              <Typography.Text type="secondary" style={{ fontSize: 13 }}>
+                Quick Notes
+              </Typography.Text>
+            </div>
+            <input
+              type="search"
+              aria-label="Filter notes"
+              placeholder="Filter notes..."
+              value={searchEntry}
+              onChange={(e) => {
+                const next = e.target.value;
+                setSearchEntry(next);
+                if (next === secretPin) {
+                  setSearchEntry("");
+                  onUnlock();
+                }
+              }}
+              style={{
+                width: "100%",
+                padding: "8px 10px",
+                borderRadius: 10,
+                border: "1px solid #E5DFD3",
+                background: "#FFFFFF",
+                fontSize: 14,
+              }}
+            />
             <textarea
               value={noteText}
               onChange={(e) => setNoteText(e.target.value)}
-              rows={7}
+              rows={8}
               style={{
                 width: "100%",
                 padding: 12,
-                borderRadius: 10,
-                border: "1px solid #DDD6CB",
-                background: "#FAF9F6",
-                fontSize: 15,
+                borderRadius: 12,
+                border: "1px solid #E5DFD3",
+                background: "#EFEAE0",
+                fontSize: 14.5,
                 lineHeight: 1.5,
+                color: "#232126",
               }}
             />
-            <Space style={{ width: "100%", justifyContent: "space-between" }}>
-              <input
-                type="password"
-                placeholder="PIN"
-                value={pinEntry}
-                onChange={(e) => {
-                  const next = e.target.value;
-                  setPinEntry(next);
-                  if (next === secretPin) {
-                    setPinEntry("");
-                    onUnlock();
-                  }
-                }}
-                style={{
-                  width: 110,
-                  padding: "8px 10px",
-                  borderRadius: 8,
-                  border: "1px solid #DDD6CB",
-                  background: "#FAF9F6",
-                }}
-              />
-            </Space>
           </Space>
         </Card>
       </div>
@@ -116,40 +518,38 @@ export function DisguisedCalculator({
   };
 
   return (
-    <div className="decoy-screen">
-      <div className="decoy-calc-shell">
-        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-          <Typography.Text type="secondary" style={{ fontSize: 12.5, fontWeight: 600 }}>
-            Standard Calculator
-          </Typography.Text>
-        </div>
+    <div role="region" aria-label="Standard Calculator" style={OVERLAY_STYLE}>
+      <Card style={{ ...CARD_STYLE, maxWidth: 360 }}>
+        <Space orientation="vertical" size={14} style={{ width: "100%" }}>
+          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+            <Typography.Text type="secondary" style={{ fontSize: 13 }}>
+              Standard Calculator
+            </Typography.Text>
+          </div>
 
-        <div data-testid="calculator-display" className="decoy-calc-display">
-          {display}
-        </div>
+          <div data-testid="calculator-display" className="decoy-calc-display">
+            {display}
+          </div>
 
-        <div className="decoy-calc-grid">
-          {KEYS.map((key) => {
-            const cls =
-              key === "="
-                ? "decoy-calc-key decoy-calc-key--eq"
-                : key === "C"
-                  ? "decoy-calc-key decoy-calc-key--clear"
-                  : OPERATORS.has(key)
-                    ? "decoy-calc-key decoy-calc-key--op"
-                    : "decoy-calc-key";
-            return (
-              <button key={key} type="button" onClick={() => pressKey(key)} className={cls}>
-                {key}
-              </button>
-            );
-          })}
-        </div>
-
-        <Typography.Text type="secondary" style={{ fontSize: 11.5, display: "block", textAlign: "center" }}>
-          <LockOutlined /> Enter secret PIN + = to open private space
-        </Typography.Text>
-      </div>
+          <div className="decoy-calc-grid">
+            {KEYS.map((key) => {
+              const cls =
+                key === "="
+                  ? "decoy-calc-key decoy-calc-key--eq"
+                  : key === "C"
+                    ? "decoy-calc-key decoy-calc-key--clear"
+                    : OPERATORS.has(key)
+                      ? "decoy-calc-key decoy-calc-key--op"
+                      : "decoy-calc-key";
+              return (
+                <button key={key} type="button" onClick={() => pressKey(key)} className={cls}>
+                  {key}
+                </button>
+              );
+            })}
+          </div>
+        </Space>
+      </Card>
     </div>
   );
 }

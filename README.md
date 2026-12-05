@@ -1,6 +1,6 @@
-# Ehit Le Ehit
+# ምርኩዝ
 
-Ehit Le Ehit is a privacy-focused community prototype for women facing online harassment. Members join topic circles under a random handle, read and take part in conversations, and can reach online safety guidance, support contacts, and verified-role helpers. The same app includes a public safety guide and a private evidence timeline.
+ምርኩዝ is a privacy-focused community prototype for women facing online harassment. Members join topic circles under a random handle, read and take part in conversations, and can reach online safety guidance, support contacts, and verified-role helpers. The same app includes a public safety guide and a private evidence timeline.
 
 ## Run the prototype
 

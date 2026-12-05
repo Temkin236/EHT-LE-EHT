@@ -71,7 +71,7 @@ def get_pre_verification_disclosure() -> DisclosureResponse:
             "after stripping phone numbers, emails, handles, and URLs. No member handles or identity records are sent."
         ),
         authority_disclosure_policy=(
-            "Ehit Le Ehit is not a police reporting channel and does not automatically forward member information to authorities. "
+            "ምርኩዝ is not a police reporting channel and does not automatically forward member information to authorities. "
             "You remain in full control of external referrals and reporting."
         ),
         sandbox_mode=settings.verification_mode == "sandbox",

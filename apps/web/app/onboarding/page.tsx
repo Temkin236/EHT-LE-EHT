@@ -1,14 +1,27 @@
 "use client";
 
 import React, { useEffect, useState } from "react";
-import { Alert, Button, Card, Checkbox, Form, Input, Select, Space, Tabs, Tag, Typography, message } from "antd";
-import { SafetyCertificateOutlined } from "@ant-design/icons";
+import { Alert, Button, Card, Checkbox, Form, Input, Select, Space, Switch, Tabs, Tag, Typography, message } from "antd";
+import { EyeInvisibleOutlined, SafetyCertificateOutlined } from "@ant-design/icons";
 import { useRouter } from "next/navigation";
 import { apiFetch } from "@/src/lib/api";
 import { useEhitApp } from "@/src/components/AppShell";
 import { LiveSelfieCheck, type SelfieVerificationResult } from "@/src/components/LiveSelfieCheck";
+import { PrivacyGuardEnrollment } from "@/src/components/PrivacyGuard";
+import {
+  type CameraPermissionState,
+  queryCameraPermission,
+  subscribeCameraPermission,
+} from "@/src/lib/camera";
 import { LANGUAGES, REGION_BANDS, type LanguageCode } from "@/src/lib/i18n";
-import { saveSession, type StoredMember } from "@/src/lib/storage";
+import {
+  type DecoyScreenMode,
+  getEnrolledFaceTemplateMeta,
+  getPrivacyGuardSettings,
+  savePrivacyGuardSettings,
+  saveSession,
+  type StoredMember,
+} from "@/src/lib/storage";
 
 interface Disclosure {
   data_collected: string[];
@@ -17,6 +30,13 @@ interface Disclosure {
   ai_prototype_notice: string;
   authority_disclosure_policy: string;
   sandbox_mode: boolean;
+}
+
+function renderPermissionBadge(state: CameraPermissionState) {
+  if (state === "granted") return <Tag color="green">Camera Permission: Granted</Tag>;
+  if (state === "denied") return <Tag color="red">Camera Permission: Denied</Tag>;
+  if (state === "unsupported") return <Tag color="orange">Camera Permission: Unavailable</Tag>;
+  return <Tag color="blue">Camera Permission: Prompt on Setup</Tag>;
 }
 
 export default function OnboardingPage() {
@@ -31,12 +51,32 @@ export default function OnboardingPage() {
     livenessScore: 0,
     method: "mediapipe_face_landmarker",
   });
+  const [privacySetupEnabled, setPrivacySetupEnabled] = useState(false);
+  const [decoyChoice, setDecoyChoice] = useState<DecoyScreenMode>("recipe");
+  const [faceEnrolled, setFaceEnrolled] = useState(false);
+  const [cameraPermission, setCameraPermission] = useState<CameraPermissionState>("prompt");
   const [msgApi, contextHolder] = message.useMessage();
 
   useEffect(() => {
+    let active = true;
+    Promise.resolve().then(() => {
+      if (!active) return;
+      setFaceEnrolled(getEnrolledFaceTemplateMeta().enrolled);
+      setDecoyChoice(getPrivacyGuardSettings().decoy);
+    });
+    queryCameraPermission().then((perm) => {
+      if (active) setCameraPermission(perm);
+    });
+    const unsubPerm = subscribeCameraPermission((perm) => {
+      if (active) setCameraPermission(perm);
+    });
+
     apiFetch<Disclosure>("/auth/disclosure")
-      .then(setDisclosure)
+      .then((d) => {
+        if (active) setDisclosure(d);
+      })
       .catch(() => {
+        if (!active) return;
         setDisclosure({
           data_collected: [
             "Irreversible cryptographic hash of verification credential",
@@ -46,11 +86,30 @@ export default function OnboardingPage() {
           encryption_scope: "Circle posts are server-moderated; companion chat stays on device.",
           ai_prototype_notice: "Hackathon prototype calls backend Gemini after stripping identifiers.",
           authority_disclosure_policy:
-            "Ehit Le Ehit never automatically forwards data to police; you control external reporting.",
+            "ምርኩዝ never automatically forwards data to police; you control external reporting.",
           sandbox_mode: true,
         });
       });
+
+    return () => {
+      active = false;
+      unsubPerm();
+    };
   }, []);
+
+  const validatePrivacySetupBeforeSubmit = (): boolean => {
+    if (privacySetupEnabled && !faceEnrolled) {
+      msgApi.warning(
+        "Complete face enrollment in Privacy Protection Setup or choose 'Skip Setup for Now' before joining."
+      );
+      return false;
+    }
+    return true;
+  };
+
+  const applyPrivacyProtectionPreference = () => {
+    savePrivacyGuardSettings({ enabled: privacySetupEnabled && faceEnrolled, decoy: decoyChoice });
+  };
 
   const submitFayda = async (values: { fayda_id: string }) => {
     if (!consent) {
@@ -61,6 +120,8 @@ export default function OnboardingPage() {
       msgApi.warning("Please complete the live selfie liveness check first (FR-1.1).");
       return;
     }
+    if (!validatePrivacySetupBeforeSubmit()) return;
+
     setSubmitting(true);
     try {
       const res = await apiFetch<{ access_token: string; member: StoredMember }>("/auth/verify/fayda-sandbox", {
@@ -76,6 +137,7 @@ export default function OnboardingPage() {
           consent_accepted: true,
         }),
       });
+      applyPrivacyProtectionPreference();
       saveSession(res.access_token, res.member);
       refreshMember();
       msgApi.success(`Verified! Your anonymous handle is ${res.member.handle}`);
@@ -92,6 +154,8 @@ export default function OnboardingPage() {
       msgApi.warning("Please acknowledge the privacy disclosure before continuing.");
       return;
     }
+    if (!validatePrivacySetupBeforeSubmit()) return;
+
     setSubmitting(true);
     try {
       const res = await apiFetch<{ access_token: string; member: StoredMember }>("/auth/verify/vouch", {
@@ -103,6 +167,7 @@ export default function OnboardingPage() {
           consent_accepted: true,
         }),
       });
+      applyPrivacyProtectionPreference();
       saveSession(res.access_token, res.member);
       refreshMember();
       msgApi.success(`Partner vouch accepted! Your anonymous handle is ${res.member.handle}`);
@@ -172,6 +237,105 @@ export default function OnboardingPage() {
           </div>
         </Card>
       )}
+
+      <Card
+        title={
+          <Space wrap>
+            <EyeInvisibleOutlined style={{ color: "#5B3E6B" }} />
+            <span>Privacy Protection Setup</span>
+            <Tag color={privacySetupEnabled && faceEnrolled ? "green" : "default"}>
+              {privacySetupEnabled && faceEnrolled ? "Ready" : "Optional"}
+            </Tag>
+          </Space>
+        }
+      >
+        <Space orientation="vertical" size={12} style={{ width: "100%" }}>
+          <Typography.Text>
+            This optional feature uses your device&apos;s front-facing camera to verify that only you are looking at the
+            screen and automatically covers sensitive content with a harmless decoy screen (such as an everyday recipes
+            page) if you turn away, step back, or another person appears nearby.
+          </Typography.Text>
+
+          <div
+            style={{
+              display: "flex",
+              justifyContent: "space-between",
+              alignItems: "center",
+              flexWrap: "wrap",
+              gap: 8,
+            }}
+          >
+            <Space wrap>
+              <Typography.Text strong>Enable Privacy Protection</Typography.Text>
+              <Switch
+                aria-label="Enable Privacy Protection"
+                checked={privacySetupEnabled}
+                onChange={(checked) => {
+                  setPrivacySetupEnabled(checked);
+                  if (!checked) {
+                    savePrivacyGuardSettings({ enabled: false });
+                  }
+                }}
+              />
+            </Space>
+            {renderPermissionBadge(cameraPermission)}
+          </div>
+
+          {privacySetupEnabled ? (
+            <Space orientation="vertical" size={12} style={{ width: "100%" }}>
+              <div>
+                <Typography.Text strong style={{ display: "block", marginBottom: 4 }}>
+                  What should be displayed when Privacy Protection triggers?
+                </Typography.Text>
+                <Select
+                  aria-label="Decoy Screen Choice"
+                  value={decoyChoice}
+                  onChange={(val) => {
+                    setDecoyChoice(val);
+                    savePrivacyGuardSettings({ decoy: val });
+                  }}
+                  style={{ width: "100%", maxWidth: 280 }}
+                  options={[
+                    { value: "recipe", label: "Everyday Recipes (Default)" },
+                    { value: "calculator", label: "Standard Calculator" },
+                    { value: "notes", label: "Quick Notes" },
+                  ]}
+                />
+              </div>
+              <PrivacyGuardEnrollment
+                mode="registration"
+                onEnrolled={(meta) => {
+                  setFaceEnrolled(meta.enrolled);
+                  msgApi.success("Face enrolled locally on this device.");
+                }}
+                onDeleted={() => {
+                  setFaceEnrolled(false);
+                }}
+              />
+              <div>
+                <Button
+                  type="link"
+                  style={{ paddingInline: 0 }}
+                  onClick={() => {
+                    setPrivacySetupEnabled(false);
+                    savePrivacyGuardSettings({ enabled: false });
+                    msgApi.info("Skipped Privacy Protection Setup. You can enable it anytime in Safety & Settings.");
+                  }}
+                >
+                  Skip Setup for Now (enable later in Safety & Settings)
+                </Button>
+              </div>
+            </Space>
+          ) : (
+            <Alert
+              type="info"
+              showIcon
+              title="Optional — You can skip setup and enable it later"
+              description="If you skip now, your account works normally and you can enroll your face anytime under Safety & Settings."
+            />
+          )}
+        </Space>
+      </Card>
 
       <Card>
         <Space orientation="vertical" size={16} style={{ width: "100%" }}>

@@ -45,7 +45,7 @@ type CopyKeys = {
 
 const COPY: Record<LanguageCode, CopyKeys> = {
   en: {
-    appName: "Ehit Le Ehit",
+    appName: "ምርኩዝ",
     tagline: "Private, women-only support space",
     quickExit: "Quick Exit",
     crisisHelp: "Support resources",
@@ -69,7 +69,7 @@ const COPY: Record<LanguageCode, CopyKeys> = {
     backHome: "Back to Home",
   },
   am: {
-    appName: "እህት ለእህት",
+    appName: "ምርኩዝ",
     tagline: "ለሴቶች ብቻ የተዘጋጀ ሚስጥራዊ የድጋፍ መድረክ",
     quickExit: "ፈጣን መውጫ",
     crisisHelp: "የድጋፍ ምንጮች",
@@ -93,7 +93,7 @@ const COPY: Record<LanguageCode, CopyKeys> = {
     backHome: "ወደ መነሻ",
   },
   om: {
-    appName: "Ehit Le Ehit",
+    appName: "ምርኩዝ",
     tagline: "Bakka deeggarsa dubartootaa iccitii qabu",
     quickExit: "Ariitiin Ba'i",
     crisisHelp: "Maddoota Deeggarsaa",
@@ -117,7 +117,7 @@ const COPY: Record<LanguageCode, CopyKeys> = {
     backHome: "Fuula Jalqabaatti Deebi'i",
   },
   ti: {
-    appName: "እህት ለእህት",
+    appName: "ምርኩዝ",
     tagline: "ንደቂ ኣንስትዮ ጥራይ ዝተዳለወ ምስጢራዊ መድረኽ",
     quickExit: "ቅልጡፍ መውጽኢ",
     crisisHelp: "ምንጭታት ደገፍ",
@@ -141,7 +141,7 @@ const COPY: Record<LanguageCode, CopyKeys> = {
     backHome: "ናብ መበገሲ ተመለሲ",
   },
   so: {
-    appName: "Ehit Le Ehit",
+    appName: "ምርኩዝ",
     tagline: "Madal qarsoodi ah oo haweenka keliya loogu talagalay",
     quickExit: "Degdeg u Bax",
     crisisHelp: "Ilaha Taageerada",

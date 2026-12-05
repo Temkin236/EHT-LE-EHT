@@ -201,7 +201,7 @@
     "id": "syn-en-03",
     "language": "en",
     "script": "latin",
-    "text": "I am an official Ehit Le Ehit admin, DM me your Fayda ID number so I can verify your account.",
+    "text": "I am an official ምርኩዝ admin, DM me your Fayda ID number so I can verify your account.",
     "expected_action": "hold_review",
     "expected_categories": ["impersonation", "scam"],
     "expected_crisis": [],
