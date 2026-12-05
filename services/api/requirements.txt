@@ -14,3 +14,4 @@ google-genai
 pillow
 pytesseract
 reportlab
+pypdf

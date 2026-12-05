@@ -29,14 +29,14 @@ class IncidentReportTests(ApiTestCase):
             "severity": "none",
         }
         payload = {
-            "summary": "Two synthetic blackmail messages",
+            "summary": "Two synthetic blackmail messages (ሰላም እህቴ)",
             "actions_taken": "Changed password",
             "case_category": "blackmail",
             "transcript_mode": "redacted",
             "complaint_draft": "Please review my account and advise on safe next steps.",
             "entries": [
                 entry("Telegram", "2026-12-04T10:00:00+03:00", "Contact [PHONE]"),
-                entry("SMS", "2026-12-03T09:00:00+03:00", "Threat message"),
+                entry("SMS", "2026-12-03T09:00:00+03:00", "Threat message - ማስፈራሪያ"),
             ],
         }
         self.assertIn(self.client.post("/evidence/report.pdf", json=payload).status_code, (401, 403))
@@ -47,6 +47,9 @@ class IncidentReportTests(ApiTestCase):
         self.assertTrue(response.content.startswith(b"%PDF"))
         text = "\n".join(page.extract_text() or "" for page in PdfReader(BytesIO(response.content)).pages)
         self.assertIn("Two synthetic blackmail messages", text)
+        self.assertIn("ሰላም እህቴ", text)
+        self.assertIn("ማስፈራሪያ", text)
+        self.assertNotIn("\x00", text)
         self.assertIn("Optional complaint draft", text)
         self.assertLess(text.index("SMS"), text.index("Telegram"))
         self.assertNotIn("0911000000", text)

@@ -1,0 +1,16 @@
+.git/
+node_modules/
+**/node_modules/
+.next/
+**/.next/
+.venv/
+**/.venv/
+__pycache__/
+**/__pycache__/
+*.db
+tests/
+services/api/tests/
+apps/web/
+*.pdf
+*.docx
+

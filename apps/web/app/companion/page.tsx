@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useEffect, useRef, useState } from "react";
-import { Alert, Button, Card, Input, Select, Space, Typography, message } from "antd";
+import { Alert, Button, Input, Select, Space, Typography, message } from "antd";
 import { DeleteOutlined, MessageOutlined, PhoneOutlined, SendOutlined } from "@ant-design/icons";
 import Link from "next/link";
 import { apiFetch, getErrorMessage } from "@/src/lib/api";
@@ -40,6 +40,12 @@ const PLACEHOLDER_BY_LANG: Record<LanguageCode, string> = {
   so: "Fariintaada ku qor mid ka mid ah 5-ta luqadood...",
 };
 
+const STARTER_PROMPTS = [
+  "Someone is threatening to share my private photos",
+  "How do I lock down my Telegram and email accounts?",
+  "What details should I save before blocking a harasser?",
+];
+
 export default function CompanionPage() {
   const { lang, setLang, member } = useEhitApp();
   const [messages, setMessages] = useState<CompanionMessage[]>([]);
@@ -64,23 +70,6 @@ export default function CompanionPage() {
     endRef.current?.scrollIntoView({ behavior: "smooth" });
   }, [messages.length]);
 
-  if (!member) {
-    return (
-      <Card>
-        <Space orientation="vertical" size={12}>
-          <Typography.Title level={4} style={{ margin: 0 }}>Private AI Companion</Typography.Title>
-          <Typography.Text type="secondary">
-            Join to chat privately with Ehit. The guide and support contacts are available without joining.
-          </Typography.Text>
-          <Space wrap>
-            <Link href="/onboarding"><Button type="primary">Join Anonymously</Button></Link>
-            <Link href="/resources"><Button>Support resources</Button></Link>
-          </Space>
-        </Space>
-      </Card>
-    );
-  }
-
   const requestReply = async (text: string, currentMessages: CompanionMessage[], priorHistory: CompanionMessage[]) => {
     setSending(true);
     setSendError(null);
@@ -95,7 +84,7 @@ export default function CompanionPage() {
         }),
       });
       const aiMsg: CompanionMessage = {
-        id: `${Date.now()}-a`,
+        id: `${crypto.randomUUID()}-a`,
         role: "assistant",
         text: res.reply,
         safeSteps: res.safe_steps,
@@ -121,11 +110,11 @@ export default function CompanionPage() {
     }
   };
 
-  const sendMessage = async () => {
-    const trimmed = input.trim();
+  const sendMessage = async (overrideText?: string) => {
+    const trimmed = (overrideText ?? input).trim();
     if (!trimmed || sending) return;
     const userMsg: CompanionMessage = {
-      id: `${Date.now()}-u`,
+      id: `${crypto.randomUUID()}-u`,
       role: "user",
       text: trimmed,
       createdAt: new Date().toISOString(),
@@ -133,7 +122,7 @@ export default function CompanionPage() {
     const next = [...messages, userMsg];
     setMessages(next);
     saveCompanionHistory(next);
-    setInput("");
+    if (!overrideText) setInput("");
     await requestReply(trimmed, next, messages);
   };
 
@@ -141,6 +130,21 @@ export default function CompanionPage() {
     if (!failedText || sending) return;
     await requestReply(failedText, messages, messages.slice(0, -1));
   };
+
+  if (!member) {
+    return (
+      <div className="ehit-surface" style={{ display: "grid", gap: 14, maxWidth: 560 }}>
+        <h1 className="ehit-display ehit-display--page">Private AI Companion</h1>
+        <Typography.Text type="secondary" style={{ fontSize: 15 }}>
+          Join to chat privately with Ehit. The guide and support contacts are available without joining.
+        </Typography.Text>
+        <Space wrap size={10}>
+          <Link href="/onboarding"><Button type="primary" size="large">Join Anonymously</Button></Link>
+          <Link href="/resources"><Button size="large">Support resources</Button></Link>
+        </Space>
+      </div>
+    );
+  }
 
   const clearHistory = () => {
     clearCompanionHistory();
@@ -153,15 +157,21 @@ export default function CompanionPage() {
   const latestNotice = [...messages].reverse().find((m) => m.limitationsNotice)?.limitationsNotice;
 
   return (
-    <Space orientation="vertical" size={12} style={{ width: "100%" }}>
+    <div className="ehit-stack">
       {contextHolder}
-      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 8 }}>
-        <Typography.Title level={4} style={{ margin: 0 }}>
-          <MessageOutlined /> Chat with Ehit
-        </Typography.Title>
+      <div className="ehit-page-head">
+        <div style={{ display: "grid", gap: 6 }}>
+          <span className="ehit-eyebrow">Stored on your device only</span>
+          <h1 className="ehit-display ehit-display--page">
+            <MessageOutlined style={{ marginRight: 8, fontSize: 24, color: "var(--sage)" }} />
+            Chat with Ehit
+          </h1>
+          <Typography.Text type="secondary">
+            You can talk freely here without judgment. Please avoid entering your real name or phone number.
+          </Typography.Text>
+        </div>
         <Space wrap>
           <Select
-            size="small"
             value={lang}
             onChange={(value) => setLang(value as LanguageCode)}
             aria-label="Companion language"
@@ -171,30 +181,22 @@ export default function CompanionPage() {
               label: item.nativeLabel,
             }))}
           />
-          <Link href="/crisis"><Button size="small">Helplines</Button></Link>
+          <Link href="/crisis"><Button>Helplines</Button></Link>
           {messages.length > 0 && (
-            <Button size="small" icon={<DeleteOutlined />} onClick={clearHistory}>
+            <Button icon={<DeleteOutlined />} onClick={clearHistory}>
               Clear Chat
             </Button>
           )}
         </Space>
       </div>
 
-      <Alert
-        type="info"
-        showIcon
-        title="Private & stored only on your device"
-        description="You can talk freely here without judgment. Please don't share your real name or phone number."
-      />
-
-      <div style={{ display: "flex", flexDirection: "column", gap: 10, padding: "4px 0" }}>
-        {messages.length === 0 && (
+      {messages.length === 0 && (
+        <div className="ehit-surface" style={{ display: "grid", gap: 12 }}>
           <div
             style={{
               alignSelf: "flex-start",
-              maxWidth: "86%",
-              background: "#FCFBF8",
-              border: "1px solid #E5DFD3",
+              background: "var(--bg-canvas)",
+              border: "1px solid var(--border)",
               borderRadius: "16px 16px 16px 4px",
               padding: "12px 14px",
             }}
@@ -203,8 +205,22 @@ export default function CompanionPage() {
               {WELCOME_BY_LANG[lang] || WELCOME_BY_LANG.en}
             </Typography.Text>
           </div>
-        )}
+          <div className="companion-starter-grid">
+            {STARTER_PROMPTS.map((prompt) => (
+              <button
+                key={prompt}
+                type="button"
+                className="companion-starter-chip"
+                onClick={() => void sendMessage(prompt)}
+              >
+                {prompt}
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
 
+      <div style={{ display: "flex", flexDirection: "column", gap: 10, padding: "4px 0" }}>
         {messages.map((m) => {
           const isUser = m.role === "user";
           const hasExtras = Boolean(m.safeSteps?.length || m.citedGuidance?.length);
@@ -214,9 +230,9 @@ export default function CompanionPage() {
               style={{
                 alignSelf: isUser ? "flex-end" : "flex-start",
                 maxWidth: "86%",
-                background: isUser ? "#5B3E6B" : "#FCFBF8",
-                color: isUser ? "#FFFFFF" : "#232126",
-                border: isUser ? "none" : "1px solid #E5DFD3",
+                background: isUser ? "var(--plum)" : "var(--bg-surface)",
+                color: isUser ? "#FFFFFF" : "var(--ink)",
+                border: isUser ? "none" : "1px solid var(--border)",
                 borderRadius: isUser ? "16px 16px 4px 16px" : "16px 16px 16px 4px",
                 padding: "11px 14px",
               }}
@@ -225,7 +241,7 @@ export default function CompanionPage() {
                 style={{
                   margin: 0,
                   whiteSpace: "pre-line",
-                  color: isUser ? "#FFFFFF" : "#232126",
+                  color: isUser ? "#FFFFFF" : "var(--ink)",
                   fontSize: 15,
                   lineHeight: 1.5,
                 }}
@@ -244,7 +260,7 @@ export default function CompanionPage() {
               )}
 
               {!isUser && hasExtras && (
-                <details style={{ marginTop: 8, fontSize: 12, color: "#5A5660" }}>
+                <details style={{ marginTop: 8, fontSize: 12, color: "var(--ink-muted)" }}>
                   <summary style={{ cursor: "pointer" }}>More steps & sources</summary>
                   {m.safeSteps && m.safeSteps.length > 0 && (
                     <ul style={{ margin: "6px 0 4px", paddingLeft: 18 }}>
@@ -280,26 +296,26 @@ export default function CompanionPage() {
         />
       )}
 
-      <Card size="small" style={{ borderRadius: 14 }}>
+      <div className="ehit-surface" style={{ padding: 14 }}>
         <Space.Compact style={{ width: "100%" }}>
           <Input
             size="large"
             value={input}
             onChange={(e) => setInput(e.target.value)}
-            onPressEnter={sendMessage}
+            onPressEnter={() => void sendMessage()}
             placeholder={PLACEHOLDER_BY_LANG[lang] || PLACEHOLDER_BY_LANG.en}
           />
-          <Button type="primary" size="large" icon={<SendOutlined />} loading={sending} onClick={sendMessage}>
+          <Button type="primary" size="large" icon={<SendOutlined />} loading={sending} onClick={() => void sendMessage()}>
             Send
           </Button>
         </Space.Compact>
-      </Card>
+      </div>
 
       {latestNotice && (
         <Typography.Text type="secondary" style={{ fontSize: 12, textAlign: "center", display: "block" }}>
           {latestNotice}
         </Typography.Text>
       )}
-    </Space>
+    </div>
   );
 }
