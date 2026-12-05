@@ -1,4 +1,4 @@
-# Ehit Le Ehit — Architecture, Privacy Guard & Demo Runbook
+# ምርኩዝ — Architecture, Privacy Guard & Demo Runbook
 
 ## 1. Local Development & Demo Setup
 

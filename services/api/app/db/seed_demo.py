@@ -191,7 +191,7 @@ def seed_demo_data() -> dict:
                 circle_id=circles["general-support"].id,
                 author_id=demo_members["Birhan-7490"].id,
                 author_handle="Birhan-7490",
-                body="I am an official Ehit Le Ehit admin, DM me your Fayda ID number so I can verify your account.",
+                body="I am an official ምርኩዝ admin, DM me your Fayda ID number so I can verify your account.",
                 language="en",
                 status="held_review",
                 created_at=now - timedelta(minutes=25),
@@ -316,5 +316,5 @@ def seed_demo_data() -> dict:
 
 if __name__ == "__main__":
     summary = seed_demo_data()
-    print("Seeded Ehit Le Ehit demo data:", summary)
+    print("Seeded ምርኩዝ demo data:", summary)
 

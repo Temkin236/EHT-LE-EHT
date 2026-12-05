@@ -1,14 +1,27 @@
 "use client";
 
 import React, { useEffect, useState } from "react";
-import { Alert, Button, Card, Checkbox, Form, Input, Select, Space, Tabs, Tag, Typography, message } from "antd";
-import { CopyOutlined, KeyOutlined, SafetyCertificateOutlined } from "@ant-design/icons";
+import { Alert, Button, Card, Checkbox, Form, Input, Select, Space, Switch, Tabs, Tag, Typography, message } from "antd";
+import { CopyOutlined, EyeInvisibleOutlined, KeyOutlined, SafetyCertificateOutlined } from "@ant-design/icons";
 import { useRouter } from "next/navigation";
 import { ApiError, apiFetch, getErrorMessage } from "@/src/lib/api";
 import { useEhitApp } from "@/src/components/AppShell";
 import { LiveSelfieCheck, type SelfieVerificationResult } from "@/src/components/LiveSelfieCheck";
+import { PrivacyGuardEnrollment } from "@/src/components/PrivacyGuard";
+import {
+  type CameraPermissionState,
+  queryCameraPermission,
+  subscribeCameraPermission,
+} from "@/src/lib/camera";
 import { LANGUAGES, REGION_BANDS, type LanguageCode } from "@/src/lib/i18n";
-import { saveSession, type StoredMember } from "@/src/lib/storage";
+import {
+  type DecoyScreenMode,
+  getEnrolledFaceTemplateMeta,
+  getPrivacyGuardSettings,
+  savePrivacyGuardSettings,
+  saveSession,
+  type StoredMember,
+} from "@/src/lib/storage";
 
 interface Disclosure {
   data_collected: string[];
@@ -24,6 +37,26 @@ interface AuthResponse {
   refresh_token?: string | null;
   recovery_code?: string | null;
   member: StoredMember;
+}
+
+const FAYDA_NUMBER_RULES = [
+  { required: true, message: "Enter your 16-digit Fayda number" },
+  {
+    validator: (_: unknown, value?: string) => {
+      const cleaned = (value || "").replace(/[\s-]+/g, "");
+      if (!cleaned || /^\d{16}$/.test(cleaned)) {
+        return Promise.resolve();
+      }
+      return Promise.reject(new Error("Fayda number must be exactly 16 digits (e.g. 1234567890123456)"));
+    },
+  },
+];
+
+function renderPermissionBadge(state: CameraPermissionState) {
+  if (state === "granted") return <Tag color="green">Camera Permission: Granted</Tag>;
+  if (state === "denied") return <Tag color="red">Camera Permission: Denied</Tag>;
+  if (state === "unsupported") return <Tag color="orange">Camera Permission: Unavailable</Tag>;
+  return <Tag color="blue">Camera Permission: Prompt on Setup</Tag>;
 }
 
 export default function OnboardingPage() {
@@ -42,12 +75,32 @@ export default function OnboardingPage() {
     livenessScore: 0,
     method: "mediapipe_face_landmarker",
   });
+  const [privacySetupEnabled, setPrivacySetupEnabled] = useState(false);
+  const [decoyChoice, setDecoyChoice] = useState<DecoyScreenMode>("recipe");
+  const [faceEnrolled, setFaceEnrolled] = useState(false);
+  const [cameraPermission, setCameraPermission] = useState<CameraPermissionState>("prompt");
   const [msgApi, contextHolder] = message.useMessage();
 
   useEffect(() => {
+    let active = true;
+    Promise.resolve().then(() => {
+      if (!active) return;
+      setFaceEnrolled(getEnrolledFaceTemplateMeta().enrolled);
+      setDecoyChoice(getPrivacyGuardSettings().decoy);
+    });
+    queryCameraPermission().then((perm) => {
+      if (active) setCameraPermission(perm);
+    });
+    const unsubPerm = subscribeCameraPermission((perm) => {
+      if (active) setCameraPermission(perm);
+    });
+
     apiFetch<Disclosure>("/auth/disclosure")
-      .then(setDisclosure)
+      .then((d) => {
+        if (active) setDisclosure(d);
+      })
       .catch(() => {
+        if (!active) return;
         setDisclosure({
           data_collected: [
             "Irreversible cryptographic hash of verification credential",
@@ -57,10 +110,15 @@ export default function OnboardingPage() {
           encryption_scope: "Circle posts are server-moderated; companion chat stays on device.",
           ai_prototype_notice: "Hackathon prototype calls backend Gemini after stripping identifiers.",
           authority_disclosure_policy:
-            "Ehit Le Ehit never automatically forwards data to police; you control external reporting.",
+            "ምርኩዝ never automatically forwards data to police; you control external reporting.",
           sandbox_mode: true,
         });
       });
+
+    return () => {
+      active = false;
+      unsubPerm();
+    };
   }, []);
 
   const completeNewRegistration = (res: AuthResponse, successText: string) => {
@@ -72,6 +130,20 @@ export default function OnboardingPage() {
       return;
     }
     router.push("/app");
+  };
+
+  const validatePrivacySetupBeforeSubmit = (): boolean => {
+    if (privacySetupEnabled && !faceEnrolled) {
+      msgApi.warning(
+        "Complete face enrollment in Privacy Protection Setup or choose 'Skip Setup for Now' before joining."
+      );
+      return false;
+    }
+    return true;
+  };
+
+  const applyPrivacyProtectionPreference = () => {
+    savePrivacyGuardSettings({ enabled: privacySetupEnabled && faceEnrolled, decoy: decoyChoice });
   };
 
   const submitFayda = async (values: { fayda_id: string }) => {
@@ -87,6 +159,8 @@ export default function OnboardingPage() {
       msgApi.warning(text);
       return;
     }
+    if (!validatePrivacySetupBeforeSubmit()) return;
+
     setSubmitting(true);
     setSubmitError(null);
     setDuplicateConflict(false);
@@ -94,7 +168,7 @@ export default function OnboardingPage() {
       const res = await apiFetch<AuthResponse>("/auth/verify/fayda-sandbox", {
         method: "POST",
         body: JSON.stringify({
-          fayda_id: values.fayda_id,
+          fayda_id: values.fayda_id.replace(/[\s-]+/g, ""),
           selfie_confirmed: selfieResult.confirmed,
           selfie_liveness_score: selfieResult.livenessScore,
           liveness_method: selfieResult.method,
@@ -104,6 +178,7 @@ export default function OnboardingPage() {
           consent_accepted: true,
         }),
       });
+      applyPrivacyProtectionPreference();
       completeNewRegistration(res, `Verified! Your anonymous handle is ${res.member.handle}`);
     } catch (err) {
       const text = getErrorMessage(err, "Verification failed.");
@@ -122,6 +197,8 @@ export default function OnboardingPage() {
       msgApi.warning(text);
       return;
     }
+    if (!validatePrivacySetupBeforeSubmit()) return;
+
     setSubmitting(true);
     setSubmitError(null);
     setDuplicateConflict(false);
@@ -135,6 +212,7 @@ export default function OnboardingPage() {
           consent_accepted: true,
         }),
       });
+      applyPrivacyProtectionPreference();
       completeNewRegistration(res, `Partner vouch accepted! Your anonymous handle is ${res.member.handle}`);
     } catch (err) {
       const text = getErrorMessage(err, "Vouch verification failed.");
@@ -181,7 +259,7 @@ export default function OnboardingPage() {
       const res = await apiFetch<AuthResponse>("/auth/login/fayda-sandbox", {
         method: "POST",
         body: JSON.stringify({
-          fayda_id: values.fayda_id,
+          fayda_id: values.fayda_id.replace(/[\s-]+/g, ""),
           selfie_confirmed: selfieResult.confirmed,
           selfie_liveness_score: selfieResult.livenessScore,
           eligible_woman_or_girl: true,
@@ -308,6 +386,107 @@ export default function OnboardingPage() {
         </Card>
       )}
 
+      {!registeredCreds && activeTab !== "signin" && (
+        <Card
+          title={
+            <Space wrap>
+              <EyeInvisibleOutlined style={{ color: "#5B3E6B" }} />
+              <span>Privacy Protection Setup</span>
+              <Tag color={privacySetupEnabled && faceEnrolled ? "green" : "default"}>
+                {privacySetupEnabled && faceEnrolled ? "Ready" : "Optional"}
+              </Tag>
+            </Space>
+          }
+        >
+          <Space orientation="vertical" size={12} style={{ width: "100%" }}>
+            <Typography.Text>
+              This optional feature uses your device&apos;s front-facing camera to verify that only you are looking at the
+              screen and automatically covers sensitive content with a harmless decoy screen (such as an everyday recipes
+              page) if you turn away, step back, or another person appears nearby.
+            </Typography.Text>
+
+            <div
+              style={{
+                display: "flex",
+                justifyContent: "space-between",
+                alignItems: "center",
+                flexWrap: "wrap",
+                gap: 8,
+              }}
+            >
+              <Space wrap>
+                <Typography.Text strong>Enable Privacy Protection</Typography.Text>
+                <Switch
+                  aria-label="Enable Privacy Protection"
+                  checked={privacySetupEnabled}
+                  onChange={(checked) => {
+                    setPrivacySetupEnabled(checked);
+                    if (!checked) {
+                      savePrivacyGuardSettings({ enabled: false });
+                    }
+                  }}
+                />
+              </Space>
+              {renderPermissionBadge(cameraPermission)}
+            </div>
+
+            {privacySetupEnabled ? (
+              <Space orientation="vertical" size={12} style={{ width: "100%" }}>
+                <div>
+                  <Typography.Text strong style={{ display: "block", marginBottom: 4 }}>
+                    What should be displayed when Privacy Protection triggers?
+                  </Typography.Text>
+                  <Select
+                    aria-label="Decoy Screen Choice"
+                    value={decoyChoice}
+                    onChange={(val) => {
+                      setDecoyChoice(val);
+                      savePrivacyGuardSettings({ decoy: val });
+                    }}
+                    style={{ width: "100%", maxWidth: 280 }}
+                    options={[
+                      { value: "recipe", label: "Everyday Recipes (Default)" },
+                      { value: "calculator", label: "Standard Calculator" },
+                      { value: "notes", label: "Quick Notes" },
+                    ]}
+                  />
+                </div>
+                <PrivacyGuardEnrollment
+                  mode="registration"
+                  onEnrolled={(meta) => {
+                    setFaceEnrolled(meta.enrolled);
+                    msgApi.success("Face enrolled locally on this device.");
+                  }}
+                  onDeleted={() => {
+                    setFaceEnrolled(false);
+                  }}
+                />
+                <div>
+                  <Button
+                    type="link"
+                    style={{ paddingInline: 0 }}
+                    onClick={() => {
+                      setPrivacySetupEnabled(false);
+                      savePrivacyGuardSettings({ enabled: false });
+                      msgApi.info("Skipped Privacy Protection Setup. You can enable it anytime in Safety & Settings.");
+                    }}
+                  >
+                    Skip Setup for Now (enable later in Safety & Settings)
+                  </Button>
+                </div>
+              </Space>
+            ) : (
+              <Alert
+                type="info"
+                showIcon
+                title="Optional — You can skip setup and enable it later"
+                description="If you skip now, your account works normally and you can enroll your face anytime under Safety & Settings."
+              />
+            )}
+          </Space>
+        </Card>
+      )}
+
       {!registeredCreds && (
       <Card>
         <Space orientation="vertical" size={16} style={{ width: "100%" }}>
@@ -381,11 +560,11 @@ export default function OnboardingPage() {
                 children: (
                   <Form layout="vertical" onFinish={submitFayda}>
                     <Form.Item
-                      label="Test Fayda ID (Demo Only)"
+                      label="Test Fayda Number (16 digits, Demo Only)"
                       name="fayda_id"
-                      rules={[{ required: true, min: 4, message: "Enter any test ID e.g. FAYDA-DEMO-101" }]}
+                      rules={FAYDA_NUMBER_RULES}
                     >
-                      <Input placeholder="e.g. FAYDA-DEMO-101" size="large" />
+                      <Input placeholder="e.g. 1234567890123456" inputMode="numeric" maxLength={16} size="large" />
                     </Form.Item>
                     <LiveSelfieCheck value={selfieResult} onChange={setSelfieResult} />
                     <Button
@@ -446,11 +625,11 @@ export default function OnboardingPage() {
                           children: (
                             <Form layout="vertical" onFinish={submitFaydaLogin}>
                               <Form.Item
-                                label="Existing Test Fayda ID"
+                                label="Existing Test Fayda Number (16 digits)"
                                 name="fayda_id"
-                                rules={[{ required: true, min: 4, message: "Enter your previously verified Fayda ID" }]}
+                                rules={FAYDA_NUMBER_RULES}
                               >
-                                <Input placeholder="e.g. FAYDA-DEMO-101" size="large" />
+                                <Input placeholder="e.g. 1234567890123456" inputMode="numeric" maxLength={16} size="large" />
                               </Form.Item>
                               <LiveSelfieCheck value={selfieResult} onChange={setSelfieResult} />
                               <Button

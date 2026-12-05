@@ -56,14 +56,14 @@
       "en": [
         "Check active logged-in devices in Telegram (Settings -> Devices), Google Account, and social apps, and terminate unfamiliar sessions.",
         "Hide your phone number and last-seen status in messaging apps, and disable live location sharing or shared family albums.",
-        "If someone shares your phone PIN, change it if safe to do so, or use Quick Exit and Disguised Mode inside Ehit Le Ehit.",
+        "If someone shares your phone PIN, change it if safe to do so, or use Quick Exit and Disguised Mode inside ምርኩዝ.",
         "Keep a timestamped log of repeated contact attempts or threats, and consult EWLA (7711) or a verified human helper for next steps.",
         "Limitation: This guidance is informational only and does not replace legal, medical, or emergency assistance."
       ],
       "am": [
         "በቴሌግራም (Settings -> Devices)፣ ጎግል እና ሌሎች አካውንቶች ላይ የገቡ የማያውቋቸውን ስልኮች ወዲያውኑ ያስወጡ።",
         "በመልዕክት መተግበሪያዎች ስልክ ቁጥርዎን ይደብቁ (Hide phone number) እና የቀጥታ አካባቢ ማጋራትን (Location sharing) ያጥፉ።",
-        "ስልክዎን የሚጋራ ሰው ካለ ከተቻለ PIN ይቀይሩ ወይም በእህት ለእህት ውስጥ ያለውን ፈጣን መውጫ (Quick Exit) እና የተደበቀ ሁነታ (Disguised Mode) ይጠቀሙ።",
+        "ስልክዎን የሚጋራ ሰው ካለ ከተቻለ PIN ይቀይሩ ወይም በምርኩዝ ውስጥ ያለውን ፈጣን መውጫ (Quick Exit) እና የተደበቀ ሁነታ (Disguised Mode) ይጠቀሙ።",
         "የተደጋጋሚ ክትትል መረጃዎችን ቀንና ሰዓት ጋር ይመዝግቡ እና EWLA (7711) ወይም የተረጋገጠ ረዳት ያማክሩ።",
         "ማሳሰቢያ፦ ይህ መረጃ ለግንዛቤ ብቻ ነው።"
       ],
@@ -134,19 +134,19 @@
       "en": [
         "Never share your real name, phone number, school, workplace, or an alleged offender's full name in public circles. Naming individuals with accusations is blocked to protect everyone from retaliation and defamation risks.",
         "Circle posts are moderated server-side after removing identifying details, while AI Companion chats remain on your device by default.",
-        "Ehit Le Ehit is not a police reporting channel and does not automatically forward anything to authorities; you decide what to share and who to contact.",
+        "ምርኩዝ is not a police reporting channel and does not automatically forward anything to authorities; you decide what to share and who to contact.",
         "Limitation: AI Companion responses summarize partner-reviewed safety information only and do not constitute legal, medical, or emergency advice."
       ],
       "am": [
         "በመወያያ ክበቦች ውስጥ እውነተኛ ስምዎን፣ ስልክ ቁጥርዎን፣ ትምህርት ቤትዎን፣ የስራ ቦታዎን ወይም የሌላ ሰውን ሙሉ ስም ከክስ ጋር አይጻፉ።",
         "የክበብ ጽሁፎች መለያ መረጃ ከተጸዳ በኋላ በሰርቨር ይገመገማሉ፤ የAI አጋር ውይይት ግን በስልክዎ ላይ ብቻ ይቀመጣል።",
-        "እህት ለእህት ወደ ፖሊስ በራሱ ሪፖርት አይልክም፤ ምን እና ለማን እንደሚያጋሩ የሚወስኑት እርስዎ ነዎት።",
+        "ምርኩዝ ወደ ፖሊስ በራሱ ሪፖርት አይልክም፤ ምን እና ለማን እንደሚያጋሩ የሚወስኑት እርስዎ ነዎት።",
         "ማሳሰቢያ፦ የAI አጋር መልሶች የህግ፣ የህክምና ወይም የአስቸኳይ ጊዜ ምክር አይደሉም።"
       ],
       "om": [
         "Gareewwan keessatti maqaa dhugaa, lakkoofsa bilbilaa, bakka hojii ykn maqaa nama himatamuu hin barreessinaa.",
         "Ergaawwan garee erga mallattoo eenyummaa irraa qulqullaa'anii booda madaalamu; haasaan AI Companion garuu meeshaa keessan qofa irra taa'a.",
-        "Ehit Le Ehit ofumaan poolisiitti hin gabaasu; eenyuuf akka qooddan isinumaatu murteessa.",
+        "ምርኩዝ ofumaan poolisiitti hin gabaasu; eenyuuf akka qooddan isinumaatu murteessa.",
         "Hubachiisa: Deebiin AI Companion odeeffannoo qofaaf malee gorsa seeraa ykn yaalaa miti."
       ]
     },
