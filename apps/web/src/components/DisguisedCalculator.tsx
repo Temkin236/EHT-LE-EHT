@@ -544,8 +544,9 @@ export function DisguisedCalculator({
               return (
                 <button key={key} type="button" onClick={() => pressKey(key)} className={cls}>
                   {key}
-                </Button>
-              ))}
+                </button>
+              );
+            })}
           </div>
         </Space>
       </Card>

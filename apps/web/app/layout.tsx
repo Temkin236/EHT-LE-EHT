@@ -1,4 +1,4 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import { Newsreader, Noto_Sans_Ethiopic, Plus_Jakarta_Sans } from "next/font/google";
 import { Suspense } from "react";
 import { AppShell } from "@/src/components/AppShell";

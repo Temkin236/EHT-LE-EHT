@@ -73,7 +73,7 @@ def build_incident_pdf(payload: IncidentReportRequest, guidance: dict | None) ->
     small = ParagraphStyle("small", parent=body, fontSize=8, leading=10.5, textColor=colors.HexColor("#5D665F"))
 
     story = [
-        Paragraph("ምርኩዝ - Incident Report", title),
+        Paragraph(safe("ምርኩዝ - Incident Report"), title),
         Paragraph("Prepared from entries selected by the member. Review every detail before sharing. This is not a police filing or a finding of fact.", small),
         Paragraph("Incident summary", heading),
         Paragraph(safe(payload.summary), body),
