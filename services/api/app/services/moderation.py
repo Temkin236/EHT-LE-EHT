@@ -172,13 +172,27 @@ def _local_rule_fallback(
         "እያስፈራራኝ", "ምን ላድርግ", "eyalugn", "min laderg", "eyaderegegn", "pls help",
         "maal godhu", "na gaafachaa", "የፈራርሓኒ", "እንታይ ክገብር", "maxaan sameeyaa", "igaga hanjabaya",
         "keeps following me", "after i blocked", "threatening me", "blackmailing me",
+        "threatening to leak", "threatening to share", "threatening to post", "blackmail me",
     )
     is_survivor = any(m in lower or m in raw_text for m in survivor_markers)
 
     # Crisis signals
-    if any(w in lower or w in raw_text for w in ("ብላክሜይል", "ገንዘብ ካልላክሽ", "birr kalsetesh", "maallaqa", "ገንዘብ ስደዲለይ", "lacag dirin", "blackmail", "extort")):
+    if any(
+        w in lower or w in raw_text
+        for w in (
+            "ብላክሜይል", "ገንዘብ ካልላክሽ", "birr kalsetesh", "maallaqa", "ገንዘብ ስደዲለይ", "lacag dirin",
+            "blackmail", "extort", "for money", "demanding money", "asking for money", "send money", "send birr",
+        )
+    ):
         crisis.append("blackmail")
-    if any(w in lower or w in raw_text for w in ("ፎቶዬን", "photo yizenign", "suuraa koo", "ስእለይ", "sawirkayga", "intimate", "nude", "sextort")):
+    if any(
+        w in lower or w in raw_text
+        for w in (
+            "ፎቶዬን", "photo yizenign", "suuraa koo", "ስእለይ", "sawirkayga",
+            "intimate", "nude", "sextort", "leak my photo", "share my photo", "post my photo",
+            "leak my image", "share my image", "leak my video", "share my video",
+        )
+    ) or ("threatening to" in lower and any(m in lower for m in ("photo", "picture", "image", "video"))):
         crisis.append("ncii")
     if any(w in lower or w in raw_text for w in ("following me", "stalk", "ክትትል", "hordoffii", "ku raadsanayaa")):
         crisis.append("stalking")

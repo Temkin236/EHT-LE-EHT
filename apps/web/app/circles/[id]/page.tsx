@@ -10,6 +10,7 @@ import {
   Form,
   Input,
   Modal,
+  Popover,
   Segmented,
   Select,
   Space,
@@ -34,6 +35,7 @@ import Link from "next/link";
 import { ProtectedPost } from "@/src/components/ProtectedPost";
 import { useParams } from "next/navigation";
 import { apiFetch } from "@/src/lib/api";
+import { avatarStyleForHandle } from "@/src/lib/avatar";
 import { useEhitApp } from "@/src/components/AppShell";
 
 interface PostItem {
@@ -358,16 +360,21 @@ export default function CircleDetailPage() {
         <ProtectedPost>
           <Card className="circle-feed-card">
             <div className="circle-post-header">
-              <Avatar size={36} icon={<UserOutlined />} className="circle-avatar" />
+              <Avatar
+                size={38}
+                icon={<UserOutlined />}
+                className="circle-avatar"
+                style={avatarStyleForHandle(post.author_handle)}
+              />
               <div className="circle-author">
                 <Typography.Text strong>{post.author_handle}</Typography.Text>
-                <Typography.Text type="secondary" style={{ fontSize: 12 }}>
+                <Typography.Text type="secondary" style={{ fontSize: 12.5 }}>
                   {new Date(post.created_at).toLocaleDateString()} · {post.kind === "poll" ? "Poll" : post.kind === "question" ? "Question" : "Post"}
                 </Typography.Text>
               </div>
               <Button type="text" icon={<FlagOutlined />} aria-label="Report post" onClick={() => setReportTarget(post.id)} />
             </div>
-            {post.author_helper_role && <Tag color="green">Verified {post.author_helper_role}</Tag>}
+            {post.author_helper_role && <Tag color="green" style={{ marginTop: 8 }}>Verified {post.author_helper_role}</Tag>}
             <Typography.Paragraph className={post.kind === "question" || post.kind === "poll" ? "circle-post-body circle-post-body--question" : "circle-post-body"}>
               {post.body}
             </Typography.Paragraph>
@@ -382,12 +389,12 @@ export default function CircleDetailPage() {
                       key={index}
                       type="button"
                       className={`circle-poll-option${post.my_poll_vote === index ? " circle-poll-option--selected" : ""}`}
-                      style={voted ? { background: `linear-gradient(90deg, #E5D8EA ${percentage}%, #F4F1F3 ${percentage}%)` } : undefined}
+                      style={voted ? { background: `linear-gradient(90deg, var(--poll-fill) ${percentage}%, var(--bg-subtle) ${percentage}%)` } : undefined}
                       disabled={votingPostId === post.id}
                       onClick={() => void vote(post.id, index)}
                     >
                       <span>{option}</span>
-                      <span>{voted ? `${percentage}%` : "○"}</span>
+                      <span style={{ fontWeight: 600, color: "var(--plum)" }}>{voted ? `${percentage}%` : "○"}</span>
                     </button>
                   );
                 })}
@@ -403,7 +410,7 @@ export default function CircleDetailPage() {
                 Replies {post.reply_count}
               </Button>}
               {!isReply && <Button type="link" onClick={() => openComposer(post.id)}>Reply</Button>}
-              {post.expires_at && <Tag color="gold">Disappearing</Tag>}
+              {post.expires_at && <Tag color="gold" style={{ marginLeft: "auto" }}>Disappearing</Tag>}
             </div>
           </Card>
         </ProtectedPost>
@@ -419,70 +426,89 @@ export default function CircleDetailPage() {
 
   if (!member || member.role !== "member") {
     return (
-      <Card>
-        <Space orientation="vertical" size={12}>
-          <Typography.Title level={3} style={{ margin: 0 }}>Join to read circle posts</Typography.Title>
-          <Typography.Text>Circle conversations are available to members who have joined that circle.</Typography.Text>
-          <Link href="/onboarding"><Button type="primary">Join the community</Button></Link>
-          <Link href="/awareness"><Button>Read public safety guidance</Button></Link>
+      <div className="ehit-surface" style={{ display: "grid", gap: 14, maxWidth: 560 }}>
+        <h1 className="ehit-display ehit-display--page">Join to read circle posts</h1>
+        <Typography.Text type="secondary">Circle conversations are available to members who have joined that circle.</Typography.Text>
+        <Space wrap>
+          <Link href="/onboarding"><Button type="primary" size="large">Join the community</Button></Link>
+          <Link href="/awareness"><Button size="large">Read public safety guidance</Button></Link>
         </Space>
-      </Card>
+      </div>
     );
   }
 
   if (circle && !circle.is_joined) {
     return (
-      <Card>
+      <div className="ehit-surface" style={{ display: "grid", gap: 14, maxWidth: 560 }}>
         {contextHolder}
-        <Space orientation="vertical" size={12}>
-          <Typography.Title level={3} style={{ margin: 0 }}>{circle.titles[lang] || circle.titles.en}</Typography.Title>
-          <Typography.Text>Join this circle to read posts, ask questions, and vote in polls.</Typography.Text>
-          <Button type="primary" onClick={joinThisCircle}>Join circle</Button>
-          <Link href="/circles"><Button>Browse other circles</Button></Link>
+        <h1 className="ehit-display ehit-display--page">{circle.titles[lang] || circle.titles.en}</h1>
+        <Typography.Text type="secondary">Join this circle to read posts, ask questions, and vote in polls.</Typography.Text>
+        <Space wrap>
+          <Button type="primary" size="large" onClick={joinThisCircle}>Join circle</Button>
+          <Link href="/circles"><Button size="large">Browse other circles</Button></Link>
         </Space>
-      </Card>
+      </div>
     );
   }
 
   return (
-    <Space orientation="vertical" size={16} style={{ width: "100%" }}>
+    <div className="ehit-stack">
       {contextHolder}
       <div className="circle-feed-top">
         <Link href="/circles"><Button type="text" icon={<ArrowLeftOutlined />}>Circles</Button></Link>
-        <Tag color="purple">Private circle</Tag>
+        <Space size={8}>
+          <Popover
+            trigger="click"
+            title="Circle privacy limits"
+            content={
+              <Typography.Text type="secondary" style={{ display: "block", maxWidth: 280, fontSize: 13 }}>
+                Text selection, copying, and printing are limited inside circles. Device screenshots or photos of a screen cannot be blocked by a website, so remove identifying details before posting.
+              </Typography.Text>
+            }
+          >
+            <Button type="text" size="small" style={{ color: "var(--ink-muted)", fontSize: 12.5 }}>
+              Privacy limits
+            </Button>
+          </Popover>
+          <Tag color="purple" style={{ margin: 0 }}>Private circle</Tag>
+        </Space>
       </div>
-      <div className="circle-feed-intro">
-        <Typography.Title level={2} style={{ margin: 0 }}>{circle?.titles[lang] || circle?.titles.en || "Community conversations"}</Typography.Title>
-        <Typography.Text type="secondary">{circle?.descriptions[lang] || circle?.descriptions.en || "Share safely under your anonymous handle."}</Typography.Text>
+      <div className="ehit-page-head">
+        <div className="circle-feed-intro">
+          <h1 className="ehit-display ehit-display--page">{circle?.titles[lang] || circle?.titles.en || "Community conversations"}</h1>
+          <Typography.Text type="secondary">{circle?.descriptions[lang] || circle?.descriptions.en || "Share safely under your anonymous handle."}</Typography.Text>
+        </div>
+        <Button type="primary" size="large" icon={<PlusOutlined />} onClick={() => openComposer()} className="circle-new-post-top">New post</Button>
       </div>
-      <Input
-        size="large"
-        prefix={<SearchOutlined />}
-        placeholder="Search posts in this circle"
-        value={searchQuery}
-        onChange={(event) => setSearchQuery(event.target.value)}
-        className="circle-search"
-        aria-label="Search posts"
-      />
-      <Segmented
-        block
-        value={feedFilter}
-        onChange={(value) => setFeedFilter(value as "all" | "question" | "poll")}
-        options={[
-          { label: "All posts", value: "all" },
-          { label: "Questions", value: "question" },
-          { label: "Polls", value: "poll" },
-        ]}
-      />
-      <Button type="primary" icon={<PlusOutlined />} onClick={() => openComposer()} className="circle-new-post-top">New post</Button>
+      <div style={{ display: "grid", gap: 12 }}>
+        <Input
+          size="large"
+          prefix={<SearchOutlined style={{ color: "var(--ink-faint)" }} />}
+          placeholder="Search posts in this circle"
+          value={searchQuery}
+          onChange={(event) => setSearchQuery(event.target.value)}
+          className="circle-search"
+          aria-label="Search posts"
+        />
+        <Segmented
+          block
+          value={feedFilter}
+          onChange={(value) => setFeedFilter(value as "all" | "question" | "poll")}
+          options={[
+            { label: "All posts", value: "all" },
+            { label: "Questions", value: "question" },
+            { label: "Polls", value: "poll" },
+          ]}
+        />
+      </div>
 
       {/* Private Crisis Guidance Card (FR-4.2–4.6: visible ONLY to the author) */}
       {privateCrisis && (
         <Card
-          style={{ borderColor: "#3D6B5E", background: "#F3F8F5", borderRadius: 16 }}
+          style={{ borderColor: "var(--sage-border)", background: "var(--bg-sage)", borderRadius: 14 }}
           title={
             <Space>
-              <SafetyCertificateOutlined style={{ color: "#3D6B5E" }} />
+              <SafetyCertificateOutlined style={{ color: "var(--sage)" }} />
               <span>{privateCrisis.title}</span>
               <Tag color="green">Private to you</Tag>
             </Space>
@@ -660,13 +686,6 @@ export default function CircleDetailPage() {
         </Card>
       )}
 
-      <Alert
-        type="info"
-        showIcon
-        title="Posts stay inside joined circles"
-        description="Text selection, copying, and printing are limited here. Screenshots or photos of a screen cannot be reliably blocked by a website, so remove identifying details before posting."
-      />
-
       <div className="circle-feed-list">
         {visiblePosts.map((post) => renderPost(post))}
         {visiblePosts.length === 0 && (
@@ -678,7 +697,7 @@ export default function CircleDetailPage() {
       {/* FR-3.4 Self-PII Warning Modal */}
       <Modal
         open={Boolean(piiModalWarnings)}
-        title={<><ExclamationCircleOutlined style={{ color: "#A66A2C" }} /> Protect Your Anonymity</>}
+        title={<><ExclamationCircleOutlined style={{ color: "var(--ochre)" }} /> Protect Your Anonymity</>}
         onCancel={() => setPiiModalWarnings(null)}
         footer={[
           <Button key="edit" type="primary" onClick={() => setPiiModalWarnings(null)}>
@@ -778,6 +797,6 @@ export default function CircleDetailPage() {
           <Button type="primary" htmlType="submit" block>Submit Appeal</Button>
         </Form>
       </Modal>
-    </Space>
+    </div>
   );
 }

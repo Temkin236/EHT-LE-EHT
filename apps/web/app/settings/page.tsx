@@ -8,6 +8,7 @@ import { apiFetch } from "@/src/lib/api";
 import { deleteEvidenceVault } from "@/src/lib/evidence-vault";
 import { useEhitApp } from "@/src/components/AppShell";
 import { PrivacyGuardEnrollment } from "@/src/components/PrivacyGuard";
+import { ThemePicker } from "@/src/components/ThemePicker";
 import { LANGUAGES, type LanguageCode } from "@/src/lib/i18n";
 import {
   clearFaceTemplate,
@@ -21,7 +22,7 @@ import {
 } from "@/src/lib/storage";
 
 export default function SettingsPage() {
-  const { lang, setLang, member, refreshMember, lockToDecoy } = useEhitApp();
+  const { lang, setLang, themeId, setThemeId, member, refreshMember, lockToDecoy } = useEhitApp();
   const [disguised, setDisguised] = useState(false);
   const [pin, setPin] = useState("2468");
   const [discreetNotif, setDiscreetNotif] = useState(true);
@@ -94,36 +95,46 @@ export default function SettingsPage() {
 
   if (!member) {
     return (
-      <Card>
-        <Space orientation="vertical" size={12}>
-          <Typography.Title level={3} style={{ margin: 0 }}>Member safety settings</Typography.Title>
-          <Typography.Text>Join to set up device privacy controls and manage your account.</Typography.Text>
-          <Link href="/onboarding"><Button type="primary">Join the community</Button></Link>
-          <Link href="/resources"><Button>Public support resources</Button></Link>
+      <div className="ehit-surface" style={{ display: "grid", gap: 14, maxWidth: 560 }}>
+        <h1 className="ehit-display ehit-display--page">Member safety settings</h1>
+        <Typography.Text type="secondary">Join to set up device privacy controls and manage your account.</Typography.Text>
+        <Space wrap>
+          <Link href="/onboarding"><Button type="primary" size="large">Join the community</Button></Link>
+          <Link href="/resources"><Button size="large">Public support resources</Button></Link>
         </Space>
-      </Card>
+      </div>
     );
   }
 
   return (
-    <Space orientation="vertical" size={16} style={{ width: "100%" }}>
+    <div className="ehit-stack">
       {contextHolder}
-      <Typography.Title level={3} style={{ margin: 0 }}>
-        <SettingOutlined /> Safety, Privacy & Device Controls
-      </Typography.Title>
+      <div className="ehit-page-head">
+        <div style={{ display: "grid", gap: 6 }}>
+          <span className="ehit-eyebrow">Device discretion & account</span>
+          <h1 className="ehit-display ehit-display--page">
+            <SettingOutlined style={{ marginRight: 8, fontSize: 24, color: "var(--plum)" }} />
+            Safety, Privacy & Device Controls
+          </h1>
+        </div>
+      </div>
+
+      <Card title="Appearance & Color Theme">
+        <ThemePicker value={themeId} onChange={setThemeId} />
+      </Card>
 
       <Card title="Interface Language">
         <Select
           value={lang}
           onChange={(v) => setLang(v as LanguageCode)}
-          style={{ width: "100%", maxWidth: 320 }}
+          style={{ width: "100%", maxWidth: 340 }}
           options={LANGUAGES.map((l) => ({ value: l.code, label: `${l.nativeLabel} (${l.label})` }))}
         />
       </Card>
 
       <Card title={<><LockOutlined /> Disguised Mode & PIN Lock (FR-10.2, UX-4)</>}>
-        <Space orientation="vertical" size={12} style={{ width: "100%" }}>
-          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+        <Space orientation="vertical" size={14} style={{ width: "100%" }}>
+          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12 }}>
             <Typography.Text>Open as Neutral Calculator</Typography.Text>
             <Switch checked={disguised} onChange={(checked) => saveDisguise(checked, pin)} />
           </div>
@@ -135,10 +146,10 @@ export default function SettingsPage() {
               style={{ width: 220 }}
             />
             <Button onClick={() => saveDisguise(disguised, pin)}>Save PIN</Button>
-            <Button onClick={lockToDecoy}>Test Lock Screen Now</Button>
+            <Button type="primary" ghost onClick={lockToDecoy}>Test Lock Screen Now</Button>
           </Space>
-          <Divider style={{ margin: "8px 0" }} />
-          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+          <Divider style={{ margin: "4px 0" }} />
+          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12 }}>
             <Typography.Text>Discreet notifications (show no content or app name — FR-10.3)</Typography.Text>
             <Switch
               checked={discreetNotif}
@@ -152,8 +163,8 @@ export default function SettingsPage() {
       </Card>
 
       <Card title="Privacy Guard — On-Device Screen Protection (Section 15)">
-        <Space orientation="vertical" size={12} style={{ width: "100%" }}>
-          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+        <Space orientation="vertical" size={14} style={{ width: "100%" }}>
+          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12 }}>
             <Typography.Text>Enable Privacy Guard (Opt-In, Off by Default)</Typography.Text>
             <Switch
               checked={pgEnabled}
@@ -164,7 +175,7 @@ export default function SettingsPage() {
               }}
             />
           </div>
-          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12 }}>
             <Typography.Text>Battery-saver low frame rate (PG-9)</Typography.Text>
             <Switch
               checked={pgLowFps}
@@ -176,7 +187,7 @@ export default function SettingsPage() {
             />
           </div>
           <div>
-            <Typography.Text style={{ display: "block", marginBottom: 4 }}>Decoy Screen (PG-4)</Typography.Text>
+            <Typography.Text style={{ display: "block", marginBottom: 6 }}>Decoy Screen (PG-4)</Typography.Text>
             <Select
               value={pgDecoy}
               onChange={(val) => {
@@ -184,7 +195,7 @@ export default function SettingsPage() {
                 savePrivacyGuardSettings({ decoy: val });
                 refreshMember();
               }}
-              style={{ width: 220 }}
+              style={{ width: 240 }}
               options={[
                 { value: "calculator", label: "Standard Calculator" },
                 { value: "notes", label: "Quick Grocery Notes" },
@@ -197,7 +208,7 @@ export default function SettingsPage() {
 
       {member && (
         <Card title="Your Data & Account Deletion (FR-1.5, PR-3)">
-          <Space orientation="vertical" size={12} style={{ width: "100%" }}>
+          <Space orientation="vertical" size={14} style={{ width: "100%" }}>
             <Alert
               type="warning"
               title="Permanent Deletion"
@@ -227,6 +238,6 @@ export default function SettingsPage() {
           This action cannot be undone. All your posts and consultations will be permanently deleted.
         </Typography.Text>
       </Modal>
-    </Space>
+    </div>
   );
 }

@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useState } from "react";
-import { Alert, Button, Card, Form, Input, Space, message } from "antd";
+import { Button, Card, Form, Input, Space, Typography, message } from "antd";
 import { UserSwitchOutlined } from "@ant-design/icons";
 import { useRouter } from "next/navigation";
 import { apiFetch } from "@/src/lib/api";
@@ -36,27 +36,42 @@ export default function StaffLoginPage() {
   };
 
   return (
-    <Space orientation="vertical" size={16} style={{ width: "100%" }}>
+    <div className="ehit-stack" style={{ maxWidth: 520, margin: "0 auto" }}>
       {contextHolder}
-      <Card title={<><UserSwitchOutlined /> Staff & Partner Sign-In</>}>
-        <Alert
-          type="info"
-          style={{ marginBottom: 16 }}
-          title="Demo Prototype Credentials (Non-Production)"
-          description="Moderator: Mod-Selam / demo-mod-pin · Helper: Helper-EWLA / demo-helper-pin · Partner Analyst: Partner-UNW / demo-partner-pin"
-        />
-        <Form layout="vertical" onFinish={onFinish}>
-          <Form.Item label="Role Handle" name="handle" rules={[{ required: true }]}>
-            <Input placeholder="Mod-Selam" size="large" />
-          </Form.Item>
-          <Form.Item label="Secret / PIN" name="secret" rules={[{ required: true }]}>
-            <Input.Password placeholder="demo-mod-pin" size="large" />
-          </Form.Item>
-          <Button type="primary" htmlType="submit" size="large" block loading={loading}>
-            Sign In
-          </Button>
-        </Form>
+      <div className="ehit-page-head">
+        <div style={{ display: "grid", gap: 6 }}>
+          <span className="ehit-eyebrow">Operations access</span>
+          <h1 className="ehit-display ehit-display--page">
+            <UserSwitchOutlined style={{ marginRight: 8, fontSize: 24, color: "var(--plum)" }} />
+            Staff & Partner Sign-In
+          </h1>
+        </div>
+      </div>
+
+      <Card>
+        <Space orientation="vertical" size={16} style={{ width: "100%" }}>
+          <div className="ehit-callout ehit-callout--plum">
+            <Typography.Text strong style={{ fontSize: 13.5 }}>
+              Demo Prototype Credentials (Non-Production)
+            </Typography.Text>
+            <Typography.Text type="secondary" style={{ fontSize: 13 }}>
+              Moderator: Mod-Selam / demo-mod-pin · Helper: Helper-EWLA / demo-helper-pin · Partner Analyst: Partner-UNW / demo-partner-pin
+            </Typography.Text>
+          </div>
+
+          <Form layout="vertical" onFinish={onFinish}>
+            <Form.Item label="Role Handle" name="handle" rules={[{ required: true }]}>
+              <Input placeholder="Mod-Selam" size="large" />
+            </Form.Item>
+            <Form.Item label="Secret / PIN" name="secret" rules={[{ required: true }]}>
+              <Input.Password placeholder="demo-mod-pin" size="large" />
+            </Form.Item>
+            <Button type="primary" htmlType="submit" size="large" block loading={loading}>
+              Sign In
+            </Button>
+          </Form>
+        </Space>
       </Card>
-    </Space>
+    </div>
   );
 }

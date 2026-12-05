@@ -1,8 +1,8 @@
 "use client";
 
 import React, { useCallback, useEffect, useState } from "react";
-import { Alert, Button, Card, Space, Tag, Typography, message } from "antd";
-import { AuditOutlined, CheckOutlined, CloseOutlined, ExclamationCircleOutlined } from "@ant-design/icons";
+import { Button, Card, Space, Tag, Typography, message } from "antd";
+import { AuditOutlined, CheckOutlined, CloseOutlined, ExclamationCircleOutlined, ReloadOutlined } from "@ant-design/icons";
 import Link from "next/link";
 import { apiFetch } from "@/src/lib/api";
 import { useEhitApp } from "@/src/components/AppShell";
@@ -85,46 +85,50 @@ export default function ModeratorPage() {
 
   if (!member || !["moderator", "admin", "partner_analyst"].includes(member.role)) {
     return (
-      <Card>
-        <Space orientation="vertical" size={10}>
-          <Typography.Title level={4} style={{ margin: 0 }}>Moderator Review Queue</Typography.Title>
-          <Typography.Text type="secondary">Sign in as a Moderator or Partner Reviewer to inspect flagged items.</Typography.Text>
-          <Link href="/staff"><Button type="primary">Staff Sign-In</Button></Link>
-        </Space>
-      </Card>
+      <div className="ehit-surface" style={{ display: "grid", gap: 14, maxWidth: 540 }}>
+        <h1 className="ehit-display ehit-display--page">Moderator Review Queue</h1>
+        <Typography.Text type="secondary">Sign in as a Moderator or Partner Reviewer to inspect flagged items.</Typography.Text>
+        <div>
+          <Link href="/staff"><Button type="primary" size="large">Staff Sign-In</Button></Link>
+        </div>
+      </div>
     );
   }
 
   return (
-    <Space orientation="vertical" size={16} style={{ width: "100%" }}>
+    <div className="ehit-stack">
       {contextHolder}
-      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 8 }}>
-        <Typography.Title level={3} style={{ margin: 0 }}>
-          <AuditOutlined /> Review Queue
-        </Typography.Title>
-        <Button onClick={loadData} loading={loading}>Refresh</Button>
+      <div className="ehit-page-head">
+        <div style={{ display: "grid", gap: 6 }}>
+          <span className="ehit-eyebrow">Community moderation</span>
+          <h1 className="ehit-display ehit-display--page">
+            <AuditOutlined style={{ marginRight: 8, fontSize: 24, color: "var(--plum)" }} />
+            Review Queue
+          </h1>
+        </div>
+        <Button icon={<ReloadOutlined />} onClick={loadData} loading={loading}>Refresh</Button>
       </div>
 
-      <Alert
-        type="info"
-        showIcon
-        description="Privacy isolation (FR-9.1 / FR-11.7): Reviewers see content, AI reason, severity, and report counts only — never member identities or verification records."
-      />
+      <div className="ehit-callout ehit-callout--plum">
+        <Typography.Text style={{ fontSize: 13.5 }}>
+          Privacy isolation (FR-9.1 / FR-11.7): Reviewers see content, AI reason, severity, and report counts only — never member identities or verification records.
+        </Typography.Text>
+      </div>
 
       {queue.length === 0 ? (
         <Card><Typography.Text type="secondary">Review queue is currently clear.</Typography.Text></Card>
       ) : (
         queue.map((item) => (
-          <Card key={item.record_id} style={{ borderRadius: 14 }}>
-            <Space orientation="vertical" size={10} style={{ width: "100%" }}>
-              <Space wrap>
-                <Tag color={item.severity === "high" ? "red" : "orange"}>Severity: {item.severity}</Tag>
-                <Tag>Confidence: {Math.round(item.confidence * 100)}%</Tag>
-                <Tag>Lang: {item.language}</Tag>
-                <Tag color="purple">{item.queue_status}</Tag>
-                {item.appeal_status === "pending" && <Tag color="gold">Member Appeal</Tag>}
+          <Card key={item.record_id}>
+            <Space orientation="vertical" size={12} style={{ width: "100%" }}>
+              <Space wrap size={6}>
+                <Tag color={item.severity === "high" ? "red" : "orange"} style={{ margin: 0 }}>Severity: {item.severity}</Tag>
+                <Tag style={{ margin: 0 }}>Confidence: {Math.round(item.confidence * 100)}%</Tag>
+                <Tag style={{ margin: 0 }}>Lang: {item.language}</Tag>
+                <Tag color="purple" style={{ margin: 0 }}>{item.queue_status}</Tag>
+                {item.appeal_status === "pending" && <Tag color="gold" style={{ margin: 0 }}>Member Appeal</Tag>}
               </Space>
-              <Typography.Paragraph style={{ margin: 0, padding: 12, background: "#F7F5F0", borderRadius: 8 }}>
+              <Typography.Paragraph style={{ margin: 0, padding: "12px 14px", background: "var(--bg-canvas)", border: "1px solid var(--border)", borderRadius: 10 }}>
                 {item.content}
               </Typography.Paragraph>
               <Typography.Text><strong>AI Reason:</strong> {item.ai_reason}</Typography.Text>
@@ -156,15 +160,15 @@ export default function ModeratorPage() {
 
       {logs.length > 0 && (
         <Card title="Recent Moderator Audit Log (FR-9.2, AC-4)">
-          <Space orientation="vertical" size={6} style={{ width: "100%" }}>
+          <div style={{ display: "grid", gap: 8 }}>
             {logs.slice(0, 15).map((l) => (
               <Typography.Text key={l.id} style={{ fontSize: 13 }}>
-                [{l.created_at}] <strong>{l.actor_role}</strong> → <code>{l.action}</code> on {l.target_type}:{l.target_id.slice(0, 8)}
+                [{l.created_at}] <strong>{l.actor_role}</strong> → <code className="evidence-hash">{l.action}</code> on {l.target_type}:{l.target_id.slice(0, 8)}
               </Typography.Text>
             ))}
-          </Space>
+          </div>
         </Card>
       )}
-    </Space>
+    </div>
   );
 }

@@ -5,6 +5,7 @@ import { Alert, Avatar, Button, Card, Input, Segmented, Select, Space, Tag, Typo
 import { CommentOutlined, HeartOutlined, PlusOutlined, SearchOutlined, TeamOutlined, UserOutlined } from "@ant-design/icons";
 import Link from "next/link";
 import { apiFetch } from "@/src/lib/api";
+import { avatarStyleForHandle } from "@/src/lib/avatar";
 import { useEhitApp } from "@/src/components/AppShell";
 import { ProtectedPost } from "@/src/components/ProtectedPost";
 import { t } from "@/src/lib/i18n";
@@ -76,14 +77,20 @@ export default function CommunityPage() {
 
   if (!member || member.role !== "member") {
     return (
-      <Card>
-        <Space orientation="vertical" size={14} style={{ width: "100%" }}>
-          <Typography.Title level={3} style={{ margin: 0 }}><TeamOutlined /> {copy.community}</Typography.Title>
-          <Typography.Text>Join private topic circles to read conversations, ask questions, and support other women under an anonymous handle.</Typography.Text>
-          <Link href="/onboarding"><Button type="primary" size="large" block>{copy.joinCommunity}</Button></Link>
-          <Link href="/resources"><Button block>{copy.crisisHelp}</Button></Link>
+      <div className="ehit-surface" style={{ display: "grid", gap: 14, maxWidth: 560 }}>
+        <span className="ehit-eyebrow">Anonymous community</span>
+        <div style={{ display: "flex", alignItems: "center", gap: 12, flexWrap: "wrap" }}>
+          <span className="ehit-icon-frame ehit-icon-frame--plum"><TeamOutlined /></span>
+          <h1 className="ehit-display ehit-display--page">{copy.community}</h1>
+        </div>
+        <Typography.Text type="secondary" style={{ fontSize: 15 }}>
+          Join private topic circles to read conversations, ask questions, and support other women under an anonymous handle.
+        </Typography.Text>
+        <Space wrap size={10}>
+          <Link href="/onboarding"><Button type="primary" size="large">{copy.joinCommunity}</Button></Link>
+          <Link href="/resources"><Button size="large">{copy.crisisHelp}</Button></Link>
         </Space>
-      </Card>
+      </div>
     );
   }
 
@@ -93,26 +100,40 @@ export default function CommunityPage() {
     .slice(0, 30);
 
   return (
-    <Space orientation="vertical" size={16} style={{ width: "100%" }}>
-      <div className="circle-feed-intro">
-        <Typography.Title level={2} style={{ margin: 0 }}>{copy.community}</Typography.Title>
-        <Typography.Text type="secondary">Private conversations from circles you joined. Your handle is shown; your real name is not.</Typography.Text>
+    <div className="ehit-stack">
+      <div className="ehit-page-head">
+        <div className="circle-feed-intro">
+          <span className="ehit-eyebrow">Anonymous handles only</span>
+          <h1 className="ehit-display ehit-display--page">{copy.community}</h1>
+          <Typography.Text type="secondary">
+            Private conversations from circles you joined. Your handle is shown; your real name is not.
+          </Typography.Text>
+        </div>
+        <Link href="/circles"><Button>Browse circles</Button></Link>
       </div>
-      <Input
-        size="large"
-        prefix={<SearchOutlined />}
-        placeholder="Search your conversations"
-        value={search}
-        onChange={(event) => setSearch(event.target.value)}
-        className="circle-search"
-        aria-label="Search community posts"
-      />
-      <Segmented
-        block
-        value={filter}
-        onChange={(value) => setFilter(value as "all" | "question" | "poll")}
-        options={[{ label: "All posts", value: "all" }, { label: "Questions", value: "question" }, { label: "Polls", value: "poll" }]}
-      />
+
+      <div style={{ display: "grid", gap: 12 }}>
+        <Input
+          size="large"
+          prefix={<SearchOutlined style={{ color: "var(--ink-faint)" }} />}
+          placeholder="Search your conversations"
+          value={search}
+          onChange={(event) => setSearch(event.target.value)}
+          className="circle-search"
+          aria-label="Search community posts"
+        />
+        <Segmented
+          block
+          value={filter}
+          onChange={(value) => setFilter(value as "all" | "question" | "poll")}
+          options={[
+            { label: "All posts", value: "all" },
+            { label: "Questions", value: "question" },
+            { label: "Polls", value: "poll" },
+          ]}
+        />
+      </div>
+
       <div className="community-compose-row">
         <Select
           value={selectedCircleId}
@@ -121,14 +142,24 @@ export default function CommunityPage() {
           style={{ minWidth: 190, flex: 1 }}
           options={joined.map((circle) => ({ value: circle.id, label: circle.titles[lang] || circle.titles.en || circle.slug }))}
         />
-        {selectedCircleId && <Link href={`/circles/${selectedCircleId}?new=1`}><Button type="primary" icon={<PlusOutlined />}>New post</Button></Link>}
-        <Link href="/circles"><Button>Browse circles</Button></Link>
+        {selectedCircleId && (
+          <Link href={`/circles/${selectedCircleId}?new=1`}>
+            <Button type="primary" icon={<PlusOutlined />}>New post</Button>
+          </Link>
+        )}
       </div>
+
       {error && <Alert type="error" showIcon title={error} />}
       {loading && <Typography.Text type="secondary">Loading conversations...</Typography.Text>}
       {!loading && !error && joined.length === 0 && (
-        <Card><Typography.Text type="secondary">Join a topic circle to see conversations here.</Typography.Text><br /><Link href="/circles"><Button type="primary">Browse circles</Button></Link></Card>
+        <Card>
+          <Space orientation="vertical" size={10}>
+            <Typography.Text type="secondary">Join a topic circle to see conversations here.</Typography.Text>
+            <Link href="/circles"><Button type="primary">Browse circles</Button></Link>
+          </Space>
+        </Card>
       )}
+
       <div className="circle-feed-list">
         {visibleFeed.map(({ circle, post }) => {
           const circleName = circle.titles[lang] || circle.titles.en || circle.slug;
@@ -138,37 +169,64 @@ export default function CommunityPage() {
               <ProtectedPost>
                 <Card className="circle-feed-card">
                   <div className="circle-post-header">
-                    <Avatar size={36} icon={<UserOutlined />} className="circle-avatar" />
+                    <Avatar
+                      size={38}
+                      icon={<UserOutlined />}
+                      className="circle-avatar"
+                      style={avatarStyleForHandle(post.author_handle)}
+                    />
                     <div className="circle-author">
                       <Typography.Text strong>{post.author_handle}</Typography.Text>
-                      <Typography.Text type="secondary" style={{ fontSize: 12 }}>{circleName} · {new Date(post.created_at).toLocaleDateString()}</Typography.Text>
+                      <Typography.Text type="secondary" style={{ fontSize: 12.5 }}>
+                        {circleName} · {new Date(post.created_at).toLocaleDateString()}
+                      </Typography.Text>
                     </div>
-                    <Tag>{post.kind === "poll" ? "Poll" : post.kind === "question" ? "Question" : "Story"}</Tag>
+                    <Tag color={post.kind === "poll" ? "purple" : post.kind === "question" ? "geekblue" : "default"} style={{ margin: 0 }}>
+                      {post.kind === "poll" ? "Poll" : post.kind === "question" ? "Question" : "Story"}
+                    </Tag>
                   </div>
-                  <Typography.Paragraph className={post.kind === "discussion" ? "circle-post-body" : "circle-post-body circle-post-body--question"}>{post.body}</Typography.Paragraph>
+                  <Typography.Paragraph className={post.kind === "discussion" ? "circle-post-body" : "circle-post-body circle-post-body--question"}>
+                    {post.body}
+                  </Typography.Paragraph>
                   {post.kind === "poll" && (
                     <div className="circle-poll">
                       {post.poll_options.map((option, index) => (
                         <div key={index} className="circle-poll-option">
-                          <span>{option}</span><span>{totalVotes ? `${Math.round(((post.poll_vote_counts[index] || 0) / totalVotes) * 100)}%` : "○"}</span>
+                          <span>{option}</span>
+                          <span style={{ fontWeight: 600, color: "var(--plum)" }}>
+                            {totalVotes ? `${Math.round(((post.poll_vote_counts[index] || 0) / totalVotes) * 100)}%` : "○"}
+                          </span>
                         </div>
                       ))}
-                      <Typography.Text type="secondary">{totalVotes} {totalVotes === 1 ? "vote" : "votes"} · Open circle to vote</Typography.Text>
+                      <Typography.Text type="secondary" style={{ fontSize: 12.5 }}>
+                        {totalVotes} {totalVotes === 1 ? "vote" : "votes"} · Open circle to vote
+                      </Typography.Text>
                     </div>
                   )}
                   <div className="circle-post-actions">
                     <span><HeartOutlined /> {post.reactions.support || 0}</span>
                     <span><CommentOutlined /> {post.reply_count}</span>
-                    <Link href={`/circles/${circle.id}`}><Button type="link">Open conversation</Button></Link>
+                    <Link href={`/circles/${circle.id}`} style={{ marginLeft: "auto" }}>
+                      <Button type="link">Open conversation</Button>
+                    </Link>
                   </div>
                 </Card>
               </ProtectedPost>
             </div>
           );
         })}
-        {!loading && joined.length > 0 && visibleFeed.length === 0 && <Card><Typography.Text type="secondary">No posts match yet. Try another filter or start a post.</Typography.Text></Card>}
+        {!loading && joined.length > 0 && visibleFeed.length === 0 && (
+          <Card>
+            <Typography.Text type="secondary">No posts match yet. Try another filter or start a post.</Typography.Text>
+          </Card>
+        )}
       </div>
-      {selectedCircleId && <Link href={`/circles/${selectedCircleId}?new=1`}><Button type="primary" icon={<PlusOutlined />} className="circle-new-post-fab">New post</Button></Link>}
-    </Space>
+
+      {selectedCircleId && (
+        <Link href={`/circles/${selectedCircleId}?new=1`}>
+          <Button type="primary" icon={<PlusOutlined />} className="circle-new-post-fab">New post</Button>
+        </Link>
+      )}
+    </div>
   );
 }

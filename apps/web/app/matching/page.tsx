@@ -74,24 +74,26 @@ export default function MatchingPage() {
   };
 
   return (
-    <Space orientation="vertical" size={16} style={{ width: "100%" }}>
+    <div className="ehit-stack">
       {contextHolder}
-      <Space wrap>
-        <Typography.Title level={3} style={{ margin: 0 }}>
-          <CompassOutlined /> Circle Matching & Suggestions
-        </Typography.Title>
-        <Tag color="purple">AI-Assisted (PII-Scrubbed)</Tag>
-      </Space>
-
-      <Alert
-        type="info"
-        showIcon
-        title="Opt-In Private Matching (FR-7.1, FR-7.2)"
-        description="Describe what you are dealing with without naming yourself or anyone else. Our classifier strips identifying details first and matches you with relevant support circles and safe steps."
-      />
+      <div className="ehit-page-head">
+        <div style={{ display: "grid", gap: 6 }}>
+          <Space wrap size={8}>
+            <span className="ehit-eyebrow">Opt-in matching</span>
+            <Tag color="purple" style={{ margin: 0 }}>AI-Assisted (PII-Scrubbed)</Tag>
+          </Space>
+          <h1 className="ehit-display ehit-display--page">
+            <CompassOutlined style={{ marginRight: 8, fontSize: 24, color: "var(--sage)" }} />
+            Circle Matching & Suggestions
+          </h1>
+          <Typography.Text type="secondary">
+            Describe what you are dealing with anonymously; personal identifiers are scrubbed before matching.
+          </Typography.Text>
+        </div>
+      </div>
 
       <Card>
-        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12 }}>
           <Typography.Text strong>Enable Anonymous Circle Suggestions</Typography.Text>
           <Switch checked={optedIn} onChange={setOptedIn} />
         </div>
@@ -101,74 +103,77 @@ export default function MatchingPage() {
         <Card><Typography.Text type="secondary">You have opted out of matching suggestions.</Typography.Text></Card>
       ) : !member ? (
         <Card>
-          <Space orientation="vertical" size={10}>
+          <Space orientation="vertical" size={12}>
             <Typography.Text>Join anonymously first to get personalized circle matching and join topic spaces.</Typography.Text>
-            <Link href="/onboarding"><Button type="primary">Join Anonymously</Button></Link>
+            <Link href="/onboarding"><Button type="primary" size="large">Join Anonymously</Button></Link>
           </Space>
         </Card>
       ) : (
         <>
           <Card title="Tell us briefly what support you are looking for">
-            <Space orientation="vertical" size={10} style={{ width: "100%" }}>
+            <Space orientation="vertical" size={12} style={{ width: "100%" }}>
               <Input.TextArea
                 rows={3}
                 value={situation}
                 onChange={(e) => setSituation(e.target.value)}
                 placeholder="e.g. Someone on Telegram is threatening to share my photos, or I need legal guidance on workplace harassment..."
               />
-              <Button type="primary" icon={<SendOutlined />} loading={loading} onClick={() => void findMatches()}>
+              <Button type="primary" size="large" icon={<SendOutlined />} loading={loading} onClick={() => void findMatches()}>
                 Analyze & Match Circles
               </Button>
             </Space>
           </Card>
 
           {result && (
-            <Space orientation="vertical" size={12} style={{ width: "100%" }}>
+            <div className="ehit-stack">
               {result.pii_warnings.length > 0 && (
                 <Alert type="warning" showIcon title="Personal details detected and stripped before analysis" description={result.pii_warnings.join(" ")} />
               )}
 
-              <Card title="Matched Support Circles" extra={<Tag>{result.model_used}</Tag>}>
-                <Space orientation="vertical" size={12} style={{ width: "100%" }}>
+              <Card title="Matched Support Circles" extra={<Tag style={{ margin: 0 }}>{result.model_used}</Tag>}>
+                <div className="ehit-card-grid">
                   {result.suggested_circles.map((c) => (
-                    <Card key={c.id} size="small" style={{ borderRadius: 12 }}>
-                      <Space orientation="vertical" size={6} style={{ width: "100%" }}>
-                        <Space wrap>
-                          <Typography.Text strong>{c.title}</Typography.Text>
+                    <div key={c.id} className="ehit-surface" style={{ padding: 18, display: "flex", flexDirection: "column", justifyContent: "space-between", gap: 12 }}>
+                      <div style={{ display: "grid", gap: 6 }}>
+                        <Space wrap size={6}>
+                          <Typography.Text strong style={{ fontSize: 15.5 }}>{c.title}</Typography.Text>
                           {c.is_helper_hosted && (
-                            <Tag color="green" icon={<SafetyCertificateOutlined />}>Helper Hosted</Tag>
+                            <Tag color="green" icon={<SafetyCertificateOutlined />} style={{ margin: 0 }}>Helper Hosted</Tag>
                           )}
                         </Space>
-                        <Typography.Text type="secondary">{c.description}</Typography.Text>
-                        {c.reason && <Typography.Text style={{ fontSize: 13 }}>Why it matches: {c.reason}</Typography.Text>}
-                        <Space wrap>
-                          {c.is_joined ? (
-                            <Link href={`/circles/${c.id}`}><Button type="primary" size="small">Open Circle</Button></Link>
-                          ) : (
-                            <Button type="primary" ghost size="small" icon={<PlusOutlined />} onClick={() => void joinCircle(c.id)}>
-                              Join Circle
-                            </Button>
-                          )}
-                        </Space>
-                      </Space>
-                    </Card>
+                        <Typography.Text type="secondary" style={{ fontSize: 13.5 }}>{c.description}</Typography.Text>
+                        {c.reason && <Typography.Text style={{ fontSize: 13, color: "var(--plum-deep)" }}>Why it matches: {c.reason}</Typography.Text>}
+                      </div>
+                      <div>
+                        {c.is_joined ? (
+                          <Link href={`/circles/${c.id}`}><Button type="primary" size="small">Open Circle</Button></Link>
+                        ) : (
+                          <Button type="primary" ghost size="small" icon={<PlusOutlined />} onClick={() => void joinCircle(c.id)}>
+                            Join Circle
+                          </Button>
+                        )}
+                      </div>
+                    </div>
                   ))}
-                </Space>
+                </div>
               </Card>
 
               {result.safe_suggestions.length > 0 && (
                 <Card title="Suggested Next Safe Steps">
-                  <Space orientation="vertical" size={6} style={{ width: "100%" }}>
+                  <div className="ehit-ledger">
                     {result.safe_suggestions.map((step, i) => (
-                      <Typography.Text key={i}>{i + 1}. {step}</Typography.Text>
+                      <div key={i} className="ehit-ledger-row">
+                        <span className="ehit-ledger-num">0{i + 1}</span>
+                        <Typography.Text style={{ fontSize: 14.5 }}>{step}</Typography.Text>
+                      </div>
                     ))}
-                  </Space>
+                  </div>
                 </Card>
               )}
-            </Space>
+            </div>
           )}
         </>
       )}
-    </Space>
+    </div>
   );
 }

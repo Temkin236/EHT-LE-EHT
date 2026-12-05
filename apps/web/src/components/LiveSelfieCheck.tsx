@@ -235,15 +235,16 @@ export function LiveSelfieCheck({ value, onChange }: LiveSelfieCheckProps) {
         style={{
           width: "100%",
           maxWidth: 260,
-          borderRadius: 14,
-          background: "#EFEAE0",
+          borderRadius: 12,
+          border: "1px solid var(--border-strong)",
+          background: "var(--bg-subtle)",
           transform: "scaleX(-1)",
           display: stage === "starting" || stage === "checking" ? "block" : "none",
         }}
       />
 
       {(stage === "starting" || stage === "checking") && (
-        <Progress percent={progress} size="small" strokeColor="#3D6B5E" />
+        <Progress percent={progress} size="small" strokeColor="var(--sage)" />
       )}
 
       <Typography.Text type="secondary" style={{ fontSize: 13 }}>

@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useState } from "react";
-import { Button, Card, Space, Typography } from "antd";
+import { Card, Space, Typography } from "antd";
 import { LockOutlined } from "@ant-design/icons";
 
 interface DisguisedCalculatorProps {
@@ -17,6 +17,8 @@ const KEYS = [
   "1", "2", "3", "-",
   "C", "0", "=", "+",
 ];
+
+const OPERATORS = new Set(["/", "*", "-", "+"]);
 
 function safeEval(expr: string): string {
   const cleaned = expr.replace(/[^0-9+\-*/.]/g, "");
@@ -48,17 +50,7 @@ export function DisguisedCalculator({
 
   if (mode === "notes") {
     return (
-      <div
-        style={{
-          minHeight: "100vh",
-          background: "#F7F5F0",
-          padding: 20,
-          display: "flex",
-          flexDirection: "column",
-          alignItems: "center",
-          justifyContent: "center",
-        }}
-      >
+      <div className="decoy-screen">
         <Card style={{ maxWidth: 420, width: "100%", borderRadius: 16 }}>
           <Space orientation="vertical" style={{ width: "100%" }} size={12}>
             <Typography.Title level={4} style={{ margin: 0 }}>
@@ -72,9 +64,10 @@ export function DisguisedCalculator({
                 width: "100%",
                 padding: 12,
                 borderRadius: 10,
-                border: "1px solid #E5DFD3",
-                background: "#FCFBF8",
+                border: "1px solid #DDD6CB",
+                background: "#FAF9F6",
                 fontSize: 15,
+                lineHeight: 1.5,
               }}
             />
             <Space style={{ width: "100%", justifyContent: "space-between" }}>
@@ -94,8 +87,8 @@ export function DisguisedCalculator({
                   width: 110,
                   padding: "8px 10px",
                   borderRadius: 8,
-                  border: "1px solid #E5DFD3",
-                  background: "#FCFBF8",
+                  border: "1px solid #DDD6CB",
+                  background: "#FAF9F6",
                 }}
               />
             </Space>
@@ -123,74 +116,40 @@ export function DisguisedCalculator({
   };
 
   return (
-    <div
-      style={{
-        minHeight: "100vh",
-        background: "#F7F5F0",
-        padding: 20,
-        display: "flex",
-        alignItems: "center",
-        justifyContent: "center",
-      }}
-    >
-      <Card
-        style={{
-          maxWidth: 360,
-          width: "100%",
-          borderRadius: 20,
-          background: "#FCFBF8",
-          borderColor: "#E5DFD3",
-        }}
-      >
-        <Space orientation="vertical" size={14} style={{ width: "100%" }}>
-          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-            <Typography.Text type="secondary" style={{ fontSize: 13 }}>
-              Standard Calculator
-            </Typography.Text>
-          </div>
-
-          <div
-            data-testid="calculator-display"
-            style={{
-              background: "#EFEAE0",
-              borderRadius: 12,
-              padding: "16px 14px",
-              textAlign: "right",
-              fontSize: 28,
-              fontWeight: 600,
-              color: "#232126",
-              overflowX: "auto",
-            }}
-          >
-            {display}
-          </div>
-
-          <div
-            style={{
-              display: "grid",
-              gridTemplateColumns: "repeat(4, 1fr)",
-              gap: 10,
-            }}
-          >
-            {KEYS.map((key) => (
-              <Button
-                key={key}
-                size="large"
-                type={key === "=" ? "primary" : "default"}
-                onClick={() => pressKey(key)}
-                style={{ height: 54, fontSize: 18 }}
-              >
-                {key}
-              </Button>
-            ))}
-          </div>
-
-          <Typography.Text type="secondary" style={{ fontSize: 11, display: "block", textAlign: "center" }}>
-            <LockOutlined /> Enter secret PIN + = to open private space
+    <div className="decoy-screen">
+      <div className="decoy-calc-shell">
+        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+          <Typography.Text type="secondary" style={{ fontSize: 12.5, fontWeight: 600 }}>
+            Standard Calculator
           </Typography.Text>
-        </Space>
-      </Card>
+        </div>
+
+        <div data-testid="calculator-display" className="decoy-calc-display">
+          {display}
+        </div>
+
+        <div className="decoy-calc-grid">
+          {KEYS.map((key) => {
+            const cls =
+              key === "="
+                ? "decoy-calc-key decoy-calc-key--eq"
+                : key === "C"
+                  ? "decoy-calc-key decoy-calc-key--clear"
+                  : OPERATORS.has(key)
+                    ? "decoy-calc-key decoy-calc-key--op"
+                    : "decoy-calc-key";
+            return (
+              <button key={key} type="button" onClick={() => pressKey(key)} className={cls}>
+                {key}
+              </button>
+            );
+          })}
+        </div>
+
+        <Typography.Text type="secondary" style={{ fontSize: 11.5, display: "block", textAlign: "center" }}>
+          <LockOutlined /> Enter secret PIN + = to open private space
+        </Typography.Text>
+      </div>
     </div>
   );
 }
-

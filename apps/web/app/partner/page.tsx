@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useCallback, useEffect, useState } from "react";
-import { Alert, Button, Card, Progress, Space, Statistic, Tag, Typography, message } from "antd";
+import { Button, Card, Progress, Space, Statistic, Tag, Typography, message } from "antd";
 import { BarChartOutlined } from "@ant-design/icons";
 import Link from "next/link";
 import { apiFetch } from "@/src/lib/api";
@@ -49,34 +49,40 @@ export default function PartnerDashboardPage() {
 
   if (!member || !["partner_analyst", "admin"].includes(member.role)) {
     return (
-      <Card>
-        <Space orientation="vertical" size={10}>
-          <Typography.Title level={4} style={{ margin: 0 }}>Partner Anonymized Dashboard</Typography.Title>
-          <Typography.Text type="secondary">Sign in as a Partner Analyst (e.g. Partner-UNW) to view aggregated trends.</Typography.Text>
-          <Link href="/staff"><Button type="primary">Staff Sign-In</Button></Link>
-        </Space>
-      </Card>
+      <div className="ehit-surface" style={{ display: "grid", gap: 14, maxWidth: 540 }}>
+        <h1 className="ehit-display ehit-display--page">Partner Anonymized Dashboard</h1>
+        <Typography.Text type="secondary">Sign in as a Partner Analyst (e.g. Partner-UNW) to view aggregated trends.</Typography.Text>
+        <div>
+          <Link href="/staff"><Button type="primary" size="large">Staff Sign-In</Button></Link>
+        </div>
+      </div>
     );
   }
 
   const maxEvents = Math.max(1, ...(trends?.cells.map((c) => c.event_count) || [1]));
 
   return (
-    <Space orientation="vertical" size={16} style={{ width: "100%" }}>
+    <div className="ehit-stack">
       {contextHolder}
-      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 8 }}>
-        <Typography.Title level={3} style={{ margin: 0 }}>
-          <BarChartOutlined /> Partner Anonymized Insights
-        </Typography.Title>
-        <Tag color="purple">K-Anonymity Minimum: {trends?.min_group_size ?? 10} members</Tag>
+      <div className="ehit-page-head">
+        <div style={{ display: "grid", gap: 6 }}>
+          <span className="ehit-eyebrow">Aggregated reporting</span>
+          <h1 className="ehit-display ehit-display--page">
+            <BarChartOutlined style={{ marginRight: 8, fontSize: 24, color: "var(--plum)" }} />
+            Partner Anonymized Insights
+          </h1>
+        </div>
+        <Tag color="purple" style={{ margin: 0 }}>K-Anonymity Minimum: {trends?.min_group_size ?? 10} members</Tag>
       </div>
 
-      <Alert
-        type="info"
-        showIcon
-        title="Privacy Guarantee (FR-8.1–8.3, FR-11.8)"
-        description="This dashboard exposes aggregated counts by abuse type, language, and region band only. Cells with fewer than 10 distinct members are suppressed, and handles or posts are never shown."
-      />
+      <div className="ehit-callout ehit-callout--sage">
+        <Typography.Text strong style={{ fontSize: 13.5, color: "var(--sage)" }}>
+          Privacy Guarantee (FR-8.1–8.3, FR-11.8)
+        </Typography.Text>
+        <Typography.Text type="secondary" style={{ fontSize: 13.5 }}>
+          This dashboard exposes aggregated counts by abuse type, language, and region band only. Cells with fewer than 10 distinct members are suppressed, and handles or posts are never shown.
+        </Typography.Text>
+      </div>
 
       {trends && (
         <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(180px, 1fr))", gap: 12 }}>
@@ -92,25 +98,25 @@ export default function PartnerDashboardPage() {
       )}
 
       <Card title="Trend Breakdown (Abuse Type · Language · Region Band)">
-        <Space orientation="vertical" size={14} style={{ width: "100%" }}>
+        <div style={{ display: "grid", gap: 16 }}>
           {trends?.cells.map((cell, idx) => (
             <div key={idx}>
-              <div style={{ display: "flex", justifyContent: "space-between", marginBottom: 4, flexWrap: "wrap", gap: 6 }}>
-                <Space wrap>
-                  <Tag color="purple">{cell.abuse_type}</Tag>
-                  <Tag>{cell.language}</Tag>
-                  <Tag color="green">{cell.region_band}</Tag>
+              <div style={{ display: "flex", justifyContent: "space-between", marginBottom: 6, flexWrap: "wrap", gap: 6 }}>
+                <Space wrap size={6}>
+                  <Tag color="purple" style={{ margin: 0 }}>{cell.abuse_type}</Tag>
+                  <Tag style={{ margin: 0 }}>{cell.language}</Tag>
+                  <Tag color="green" style={{ margin: 0 }}>{cell.region_band}</Tag>
                   <Typography.Text type="secondary" style={{ fontSize: 12 }}>{cell.event_date}</Typography.Text>
                 </Space>
                 <Typography.Text strong>
                   {cell.event_count} events ({cell.distinct_members} members)
                 </Typography.Text>
               </div>
-              <Progress percent={Math.round((cell.event_count / maxEvents) * 100)} showInfo={false} strokeColor="#5B3E6B" />
+              <Progress percent={Math.round((cell.event_count / maxEvents) * 100)} showInfo={false} strokeColor="var(--plum)" />
             </div>
           ))}
-        </Space>
+        </div>
       </Card>
-    </Space>
+    </div>
   );
 }

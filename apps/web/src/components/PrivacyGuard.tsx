@@ -260,7 +260,7 @@ export function PrivacyGuardEnrollment({
         ref={videoRef}
         muted
         playsInline
-        style={{ width: "100%", maxWidth: 260, borderRadius: 12, background: "#EFEAE0", display: busy ? "block" : "none" }}
+        style={{ width: "100%", maxWidth: 260, borderRadius: 12, border: "1px solid var(--border-strong)", background: "var(--bg-subtle)", display: busy ? "block" : "none" }}
       />
       <Button onClick={handleEnroll} loading={busy}>
         Enroll Face Locally (Optional)
