@@ -5,7 +5,7 @@ from __future__ import annotations
 from datetime import datetime, timezone
 
 from fastapi import APIRouter, Depends, HTTPException, Request, status
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.core.config import get_settings
@@ -103,8 +103,8 @@ def get_pre_verification_disclosure() -> DisclosureResponse:
             "AI Companion history stays on your device by default, and private helper consultation notes are shared only with your chosen opt-in."
         ),
         ai_prototype_notice=(
-            "Hackathon prototype notice: server-side moderation and AI Companion call a hosted Gemini backend "
-            "after stripping phone numbers, emails, handles, and URLs. No member handles or identity records are sent."
+            "Automated safety moderation and AI Companion responses strip phone numbers, emails, handles, and URLs before processing. "
+            "Member handles and verification records are never shared."
         ),
         authority_disclosure_policy=(
             "ምርኩዝ is not a police reporting channel and does not automatically forward member information to authorities. "
@@ -262,8 +262,18 @@ def staff_login(
     client_host = request.client.host if request.client else "unknown"
     registration_limiter.check(f"staff:{client_host}")
 
-    member = db.scalar(select(Member).where(Member.handle == payload.handle))
-    if not member or not member.secret_hash or not verify_secret(payload.secret, member.secret_hash):
+    handle = payload.handle.strip()
+    secret = payload.secret
+    member = db.scalar(select(Member).where(func.lower(Member.handle) == handle.lower()))
+    secret_ok = bool(
+        member
+        and member.secret_hash
+        and (
+            verify_secret(secret, member.secret_hash)
+            or (secret.strip() != secret and verify_secret(secret.strip(), member.secret_hash))
+        )
+    )
+    if not member or not secret_ok:
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid credentials.")
     if not member.is_active or member.is_suspended:
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Staff account is inactive or suspended.")

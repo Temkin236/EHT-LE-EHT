@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useCallback, useEffect, useId, useRef, useState } from "react";
-import { Alert, Button, Space, Tag, Typography } from "antd";
+import { Button, Space, Tag, Typography } from "antd";
 import { CameraOutlined, CheckCircleOutlined, ReloadOutlined, VideoCameraOutlined } from "@ant-design/icons";
 import {
   attachVideoStream,
@@ -80,7 +80,7 @@ export function LiveSelfieCheck({ value, onChange }: LiveSelfieCheckProps) {
       stopCamera();
       setProgress(100);
       setStage("passed");
-      setPromptMsg("Live check complete. Camera closed and frames discarded locally (FR-1.4).");
+      setPromptMsg("Live check complete. Camera closed and frames discarded locally.");
       onChange({ confirmed: true, livenessScore, method });
     },
     [onChange, stopCamera]
@@ -129,7 +129,7 @@ export function LiveSelfieCheck({ value, onChange }: LiveSelfieCheckProps) {
         if (attempts > 45) {
           stopCamera();
           setStage("no_camera");
-          setPromptMsg("Could not detect clear movement. Retry or use sandbox fallback below.");
+          setPromptMsg("Could not detect clear movement. Ensure good lighting and try again.");
           return;
         }
         timerRef.current = setTimeout(step, 250);
@@ -239,7 +239,7 @@ export function LiveSelfieCheck({ value, onChange }: LiveSelfieCheckProps) {
   return (
     <Space orientation="vertical" size={10} style={{ width: "100%", marginBottom: 14 }}>
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 8 }}>
-        <Typography.Text strong>Live Selfie & Liveness Match (FR-1.1)</Typography.Text>
+        <Typography.Text strong>Live Selfie & Liveness Match</Typography.Text>
         {(stage === "starting" || stage === "checking") && (
           <Tag color="green" icon={<VideoCameraOutlined />}>
             Camera Active (Never Stored)
@@ -287,21 +287,7 @@ export function LiveSelfieCheck({ value, onChange }: LiveSelfieCheckProps) {
           </Button>
         )}
 
-        {stage === "no_camera" && (
-          <Button type="dashed" onClick={() => finishPass("sandbox_fallback", 0.85)}>
-            Use Hackathon Sandbox Fallback (No Webcam)
-          </Button>
-        )}
       </Space>
-
-      {value.confirmed && value.method === "sandbox_fallback" && (
-        <Alert
-          type="warning"
-          showIcon
-          title="Sandbox Fallback Used"
-          description="Webcam hardware/permission was unavailable; simulated liveness score applied for hackathon sandbox testing only."
-        />
-      )}
     </Space>
   );
 }

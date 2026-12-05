@@ -73,3 +73,5 @@ The analysis request sends selected evidence to Ehit's FastAPI temporarily. If `
 Run the single Docker Compose command above from **EHT-LE-EHT**. Open `/settings`, enable the calculator disguise, and choose a PIN. Select **Test Lock Screen Now**, type the PIN on the calculator and press `=`. Join with a synthetic partner vouch, open Community, try the safer-post warning, read **Learn** and **Support resources**, save two incidents in **Private evidence timeline**, review the guidance, and export the PDF. The resources page is public from the home page. The SafeNet.ai folder is not needed to run this path.
 
 This is a hackathon prototype. The Fayda/selfie path is simulated; use only synthetic content. The PDF is a member-edited summary, not a legal finding, proof of authenticity, or an automatic police filing. Report generation sends only the selected text and metadata to FastAPI temporarily; the API returns a PDF in memory with `Cache-Control: no-store` and does not save it. Complaint wording should be reviewed with a qualified helper before use.
+
+<!-- Documentation-only no-op; no runtime behavior changes. -->

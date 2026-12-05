@@ -212,7 +212,6 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
   const copy = t(lang);
   const isResourcesRoute = pathname === "/resources" || pathname === "/crisis";
-  const showDecoyOverlay = locked && (!isResourcesRoute || quickExited);
   const currentLangShort = lang.toUpperCase();
 
   const navItems: NavItem[] = member
@@ -220,11 +219,28 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         { href: "/app", label: "Home", icon: <CompassOutlined />, active: pathname === "/app" },
         ...(member.role === "member"
           ? [
-              { href: "/community", label: copy.community, icon: <TeamOutlined />,
-                active: pathname === "/community" || pathname.startsWith("/circles") },
-              { href: "/evidence", label: "Evidence", icon: <LockOutlined />, active: pathname === "/evidence" },
-              { href: "/companion", label: "AI Help", icon: <MessageOutlined />, active: pathname === "/companion" },
+              {
+                href: "/community",
+                label: copy.community,
+                icon: <TeamOutlined />,
+                active: pathname === "/community" || pathname.startsWith("/circles"),
+              },
+              {
+                href: "/evidence",
+                label: "Evidence",
+                icon: <LockOutlined />,
+                active: pathname === "/evidence",
+              },
+              {
+                href: "/companion",
+                label: "AI Help",
+                icon: <MessageOutlined />,
+                active: pathname === "/companion",
+              },
             ]
+          : []),
+        ...(member.role === "admin"
+          ? [{ href: "/admin", label: "Admin", icon: <SettingOutlined />, active: pathname === "/admin" }]
           : []),
         { href: "/settings", label: "Safety", icon: <SettingOutlined />, active: pathname === "/settings" },
       ]
@@ -234,6 +250,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         { href: "/resources", label: "Resources", icon: <SafetyOutlined />, active: isResourcesRoute },
         { href: "/onboarding", label: "Join", icon: <TeamOutlined />, active: pathname === "/onboarding" },
       ];
+  const showDecoyOverlay = locked && (!isResourcesRoute || quickExited);
 
   return (
     <AntdRegistry>

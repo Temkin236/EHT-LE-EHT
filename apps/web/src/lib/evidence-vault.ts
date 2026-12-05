@@ -1,11 +1,16 @@
 "use client";
 
 export interface EvidenceAssessment {
+  verdict?: "benign_no_need" | "needs_context" | "document_recommended";
+  document_worthy?: boolean;
+  report_recommended?: boolean;
   categories: string[];
   crisis_signals: string[];
   severity: string;
   confidence: number;
   reason: string;
+  advice?: string;
+  action_steps?: string[];
   model_used: string;
 }
 

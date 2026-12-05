@@ -21,7 +21,7 @@ const MEMBER_TOOLS = [
     description: "Join a circle to read posts and share under your handle.",
     icon: <TeamOutlined />,
     toneClass: "ehit-icon-frame--plum",
-    accent: "var(--plum)",
+    accent: "#5B2E5E",
   },
   {
     href: "/companion",
@@ -29,7 +29,7 @@ const MEMBER_TOOLS = [
     description: "Ask for private online safety guidance.",
     icon: <MessageOutlined />,
     toneClass: "ehit-icon-frame--sage",
-    accent: "var(--sage)",
+    accent: "#2D6050",
   },
   {
     href: "/evidence",
@@ -37,7 +37,7 @@ const MEMBER_TOOLS = [
     description: "Organize incidents in your encrypted device vault and prepare a report.",
     icon: <LockOutlined />,
     toneClass: "ehit-icon-frame--clay",
-    accent: "var(--clay)",
+    accent: "#B85335",
   },
   {
     href: "/matching",
@@ -45,7 +45,7 @@ const MEMBER_TOOLS = [
     description: "Describe your situation privately (PII-scrubbed) to get circle suggestions.",
     icon: <CompassOutlined />,
     toneClass: "ehit-icon-frame--neutral",
-    accent: "var(--ink-muted)",
+    accent: "#635B64",
   },
 ];
 
@@ -115,7 +115,10 @@ export default function MemberHomePage() {
       {(member.role === "moderator" || member.role === "admin" || member.role === "partner_analyst") && (
         <Card title="Review and partner consoles">
           <Space wrap>
-            <Link href="/moderator"><Button type="primary" icon={<AuditOutlined />}>Moderator review queue</Button></Link>
+            {member.role === "admin" && (
+              <Link href="/admin"><Button type="primary" icon={<AuditOutlined />}>Administrator Console</Button></Link>
+            )}
+            <Link href="/moderator"><Button type={member.role === "admin" ? "default" : "primary"} icon={<AuditOutlined />}>Moderator review queue</Button></Link>
             {(member.role === "partner_analyst" || member.role === "admin") && (
               <Link href="/partner"><Button icon={<BarChartOutlined />}>Partner dashboard</Button></Link>
             )}

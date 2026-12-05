@@ -8,7 +8,9 @@ import {
   type StoredMember,
 } from "./storage";
 
-export const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000";
+const envApiUrl = process.env.NEXT_PUBLIC_API_URL?.trim();
+const envApiPort = process.env.NEXT_PUBLIC_API_PORT?.trim() || "8000";
+export const API_BASE_URL = (envApiUrl || `http://localhost:${envApiPort}`).replace(/\/+$/, "");
 export const SESSION_EXPIRED_EVENT = "ehit:session-expired";
 export const SESSION_REFRESHED_EVENT = "ehit:session-refreshed";
 
