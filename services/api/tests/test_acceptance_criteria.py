@@ -14,7 +14,7 @@ class AcceptanceCriteriaTests(ApiTestCase):
         self.assertTrue(any(s["phone"] == "7711" for s in public_refs.json()["services"]))
 
         # AC-1 & AC-6: Verified member joins a circle and posts anonymously; no real name/phone appears
-        fayda_id = "FAYDA-AC-DEMO-2026"
+        fayda_id = "1000000000000099"
         session = self.register_fayda_member(fayda_id)
         member = session["member"]
         headers = {"Authorization": f"Bearer {session['access_token']}"}

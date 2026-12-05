@@ -2,10 +2,20 @@
 
 from __future__ import annotations
 
+import re
 from typing import List, Literal, Optional
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 
 LanguageCode = Literal["am", "om", "ti", "so", "en"]
+_FAYDA_ID_RE = re.compile(r"^\d{16}$")
+
+
+def normalize_fayda_id(value: str) -> str:
+    """Strip formatting spaces/hyphens and require an exact 16-digit Fayda number."""
+    cleaned = re.sub(r"[\s-]+", "", value.strip())
+    if not _FAYDA_ID_RE.fullmatch(cleaned):
+        raise ValueError("Fayda number must be exactly 16 digits.")
+    return cleaned
 
 
 class DisclosureResponse(BaseModel):
@@ -18,7 +28,7 @@ class DisclosureResponse(BaseModel):
 
 
 class FaydaSandboxVerifyRequest(BaseModel):
-    fayda_id: str = Field(min_length=4, max_length=64)
+    fayda_id: str = Field(min_length=16, max_length=24)
     selfie_confirmed: bool = True
     selfie_liveness_score: float = Field(default=0.95, ge=0.0, le=1.0)
     liveness_method: str = Field(default="mediapipe_face_landmarker", max_length=48)
@@ -26,6 +36,11 @@ class FaydaSandboxVerifyRequest(BaseModel):
     preferred_language: LanguageCode = "am"
     region_band: Optional[str] = Field(default=None, max_length=48)
     consent_accepted: bool
+
+    @field_validator("fayda_id")
+    @classmethod
+    def _validate_fayda_id(cls, value: str) -> str:
+        return normalize_fayda_id(value)
 
 
 class PartnerVouchVerifyRequest(BaseModel):
@@ -50,10 +65,15 @@ class MemberLoginRequest(BaseModel):
 
 
 class FaydaSandboxLoginRequest(BaseModel):
-    fayda_id: str = Field(min_length=4, max_length=64)
+    fayda_id: str = Field(min_length=16, max_length=24)
     selfie_confirmed: bool
     selfie_liveness_score: float = Field(ge=0.0, le=1.0)
     eligible_woman_or_girl: bool = True
+
+    @field_validator("fayda_id")
+    @classmethod
+    def _validate_fayda_id(cls, value: str) -> str:
+        return normalize_fayda_id(value)
 
 
 class MemberPublicProfile(BaseModel):

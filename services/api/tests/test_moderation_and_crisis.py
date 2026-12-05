@@ -16,7 +16,7 @@ from tests.base_case import ApiTestCase
 
 class ModerationAndCompanionTests(ApiTestCase):
     def test_self_pii_warning_offers_redacted_draft_before_posting(self) -> None:
-        session = self.register_fayda_member("FAYDA-PII-EDUCATION")
+        session = self.register_fayda_member("1000000000000016")
         headers = {"Authorization": f"Bearer {session['access_token']}"}
         circles = self.client.get("/circles", headers=headers).json()
         general = next(c for c in circles if c["slug"] == "general-support")
@@ -48,7 +48,7 @@ class ModerationAndCompanionTests(ApiTestCase):
     def test_gemini_mock_is_called_with_scrubbed_text_and_failover(self) -> None:
         os.environ["GEMINI_API_KEYS"] = "failing-key-1,working-key-2"
         get_settings.cache_clear()
-        session = self.register_fayda_member("FAYDA-GEMINI-MOCK")
+        session = self.register_fayda_member("1000000000000017")
         headers = {"Authorization": f"Bearer {session['access_token']}"}
         circles = self.client.get("/circles", headers=headers).json()
         general = next(c for c in circles if c["slug"] == "general-support")
@@ -92,7 +92,7 @@ class ModerationAndCompanionTests(ApiTestCase):
         os.environ["GROQ_API_KEY"] = "failing-groq-1"
         os.environ["GROQ_API_KEY_2"] = "working-groq-2"
         get_settings.cache_clear()
-        session = self.register_fayda_member("FAYDA-GROQ-FAILOVER")
+        session = self.register_fayda_member("1000000000000018")
         headers = {"Authorization": f"Bearer {session['access_token']}"}
         circles = self.client.get("/circles", headers=headers).json()
         general = next(c for c in circles if c["slug"] == "general-support")
@@ -149,7 +149,7 @@ class ModerationAndCompanionTests(ApiTestCase):
         self.assertEqual(resp.json()["action"], "publish_with_private_crisis")
 
     def test_image_blocking_disappearing_messages_and_named_offender_rule(self) -> None:
-        session = self.register_fayda_member("FAYDA-CIRCLE-RULES")
+        session = self.register_fayda_member("1000000000000019")
         headers = {"Authorization": f"Bearer {session['access_token']}"}
         circles = self.client.get("/circles", headers=headers).json()
         general = next(c for c in circles if c["slug"] == "general-support")
@@ -188,7 +188,7 @@ class ModerationAndCompanionTests(ApiTestCase):
         self.assertFalse(any(item["id"] == pid for item in feed))
 
     def test_grounded_companion_and_k_anonymity_suppression(self) -> None:
-        session = self.register_fayda_member("FAYDA-COMPANION-1")
+        session = self.register_fayda_member("1000000000000020")
         headers = {"Authorization": f"Bearer {session['access_token']}"}
 
         comp = self.client.post(
@@ -268,7 +268,7 @@ class ModerationAndCompanionTests(ApiTestCase):
         self.assertEqual(body["cells"][0]["distinct_members"], 10)
 
     def test_companion_matches_and_preserves_all_five_languages(self) -> None:
-        session = self.register_fayda_member("FAYDA-LANG-5")
+        session = self.register_fayda_member("1000000000000021")
         headers = {"Authorization": f"Bearer {session['access_token']}"}
 
         # Even if UI sends language='en', starting in Amharic replies in Amharic and preserves it on short follow-ups

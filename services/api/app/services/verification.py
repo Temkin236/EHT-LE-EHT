@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
+import re
 from fastapi import HTTPException, status
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -40,9 +41,12 @@ def verify_fayda_sandbox(
             detail="Production Fayda verification provider is not configured.",
         )
 
-    cleaned_id = fayda_id.strip()
-    if len(cleaned_id) < 4:
-        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Invalid Fayda test ID format.")
+    cleaned_id = re.sub(r"[\s-]+", "", fayda_id.strip())
+    if not re.fullmatch(r"\d{16}", cleaned_id):
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Fayda number must be exactly 16 digits.",
+        )
     if not selfie_confirmed or selfie_liveness_score < 0.70:
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,

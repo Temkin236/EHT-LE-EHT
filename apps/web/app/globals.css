@@ -1000,32 +1000,13 @@ div.circle-poll-option {
   width: 100%;
 }
 
-.circle-new-post-fab {
-  position: fixed;
-  right: max(18px, calc((100vw - 920px) / 2 + 18px));
-  bottom: 82px;
-  z-index: 40;
-  border-radius: 999px;
-  box-shadow: var(--shadow-md);
-}
-
 @media (max-width: 600px) {
-  .circle-new-post-top {
-    display: none;
-  }
-
   .circle-feed-card .ant-card-body {
     padding: 17px;
   }
 
   .circle-replies {
     margin-left: 10px;
-  }
-}
-
-@media (min-width: 601px) {
-  .circle-new-post-fab {
-    display: none;
   }
 }
 

@@ -516,7 +516,7 @@ export default function CircleDetailPage() {
           <h1 className="ehit-display ehit-display--page">{circle?.titles[lang] || circle?.titles.en || "Community conversations"}</h1>
           <Typography.Text type="secondary">{circle?.descriptions[lang] || circle?.descriptions.en || "Share safely under your anonymous handle."}</Typography.Text>
         </div>
-        <Button type="primary" size="large" icon={<PlusOutlined />} onClick={() => openComposer()} className="circle-new-post-top">New post</Button>
+        <Button type="primary" size="large" icon={<PlusOutlined />} onClick={() => openComposer()}>New post</Button>
       </div>
       <div style={{ display: "grid", gap: 12 }}>
         <Input
@@ -744,8 +744,6 @@ export default function CircleDetailPage() {
           <Card><Typography.Text type="secondary">No posts match yet. Start a conversation or try another filter.</Typography.Text></Card>
         )}
       </div>
-      <Button type="primary" icon={<PlusOutlined />} onClick={() => openComposer()} className="circle-new-post-fab">New post</Button>
-
       {/* FR-3.4 Self-PII Warning Modal */}
       <Modal
         open={Boolean(piiModalWarnings)}

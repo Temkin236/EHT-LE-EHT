@@ -13,7 +13,7 @@ from tests.base_case import ApiTestCase
 
 class IncidentReportTests(ApiTestCase):
     def test_report_pdf_is_authenticated_ordered_and_not_saved(self) -> None:
-        session = self.register_fayda_member("FAYDA-REPORT-DEMO")
+        session = self.register_fayda_member("1000000000000014")
         headers = {"Authorization": f"Bearer {session['access_token']}"}
         entry = lambda platform, occurred, text: {
             "platform": platform,
@@ -57,7 +57,7 @@ class IncidentReportTests(ApiTestCase):
             self.assertEqual(db.scalars(select(HelperConsultation)).all(), [])
 
     def test_helper_receives_only_opted_in_redacted_note_and_other_helper_cannot_open_assigned_case(self) -> None:
-        session = self.register_fayda_member("FAYDA-HELPER-REPORT")
+        session = self.register_fayda_member("1000000000000015")
         headers = {"Authorization": f"Bearer {session['access_token']}"}
         denied = self.client.post("/consultations", headers=headers, json={
             "category": "legal_aid", "preferred_language": "en", "shared_note": "My phone is 0911000000", "opt_in_confirmed": False,

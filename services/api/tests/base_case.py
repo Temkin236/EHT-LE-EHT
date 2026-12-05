@@ -88,7 +88,7 @@ class ApiTestCase(unittest.TestCase):
 
     def register_fayda_member(
         self,
-        fayda_id: str = "FAYDA-TEST-1001",
+        fayda_id: str = "1000000000000001",
         *,
         preferred_language: str = "am",
         region_band: str = "addis_ababa",

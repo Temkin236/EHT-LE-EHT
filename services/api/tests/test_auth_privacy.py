@@ -11,7 +11,7 @@ from tests.base_case import ApiTestCase
 
 class AuthPrivacyTests(ApiTestCase):
     def test_circle_conversations_require_membership(self) -> None:
-        session = self.register_fayda_member("FAYDA-PRIVATE-CIRCLE")
+        session = self.register_fayda_member("1000000000000002")
         headers = {"Authorization": f"Bearer {session['access_token']}"}
         circles = self.client.get("/circles", headers=headers).json()
         unjoined = next(c for c in circles if not c["is_joined"])
@@ -25,7 +25,7 @@ class AuthPrivacyTests(ApiTestCase):
         self.assertEqual(self.client.get(path, headers=headers).status_code, 200)
 
     def test_fayda_registration_discards_raw_id_and_blocks_duplicates(self) -> None:
-        raw_id = "FAYDA-99887766"
+        raw_id = "1000000000000003"
         session = self.register_fayda_member(raw_id)
         member = session["member"]
         self.assertNotIn(raw_id, str(session))
@@ -57,7 +57,7 @@ class AuthPrivacyTests(ApiTestCase):
         no_selfie = self.client.post(
             "/auth/verify/fayda-sandbox",
             json={
-                "fayda_id": "FAYDA-NOSELFIE",
+                "fayda_id": "1000000000000004",
                 "selfie_confirmed": False,
                 "selfie_liveness_score": 0.2,
                 "eligible_woman_or_girl": True,
@@ -69,7 +69,7 @@ class AuthPrivacyTests(ApiTestCase):
         ineligible = self.client.post(
             "/auth/verify/fayda-sandbox",
             json={
-                "fayda_id": "FAYDA-MALE",
+                "fayda_id": "1000000000000005",
                 "selfie_confirmed": True,
                 "selfie_liveness_score": 0.95,
                 "eligible_woman_or_girl": False,
@@ -93,7 +93,7 @@ class AuthPrivacyTests(ApiTestCase):
         self.assertEqual(r2.status_code, 400)
 
     def test_infiltrator_revocation_blocks_reregistration_without_exposing_identity(self) -> None:
-        bad_id = "FAYDA-INFILTRATOR-1"
+        bad_id = "1000000000000006"
         session = self.register_fayda_member(bad_id)
         headers = {"Authorization": f"Bearer {session['access_token']}"}
 
@@ -132,7 +132,7 @@ class AuthPrivacyTests(ApiTestCase):
         self.assertEqual(retry.status_code, 403)
 
     def test_account_and_content_deletion_ac5(self) -> None:
-        session = self.register_fayda_member("FAYDA-DELETE-1")
+        session = self.register_fayda_member("1000000000000007")
         headers = {"Authorization": f"Bearer {session['access_token']}"}
         circles = self.client.get("/circles", headers=headers).json()
         general = next(c for c in circles if c["slug"] == "general-support")
@@ -153,7 +153,7 @@ class AuthPrivacyTests(ApiTestCase):
         self.assertEqual(self.client.get("/auth/me", headers=headers).status_code, 401)
 
     def test_refresh_token_rotation_and_logout_revocation(self) -> None:
-        session = self.register_fayda_member("FAYDA-REFRESH-1")
+        session = self.register_fayda_member("1000000000000008")
         refresh_1 = session.get("refresh_token")
         recovery_code = session.get("recovery_code")
         member = session["member"]
@@ -191,7 +191,7 @@ class AuthPrivacyTests(ApiTestCase):
         self.assertEqual(self.client.post("/auth/refresh", json={"refresh_token": refresh_2}).status_code, 401)
 
     def test_returning_member_login_with_recovery_code_and_fayda(self) -> None:
-        fayda_id = "FAYDA-RETURN-LOGIN-1"
+        fayda_id = "1000000000000009"
         session = self.register_fayda_member(fayda_id)
         member = session["member"]
         recovery_code = session["recovery_code"]
@@ -248,7 +248,7 @@ class AuthPrivacyTests(ApiTestCase):
         missing_login = self.client.post(
             "/auth/login/fayda-sandbox",
             json={
-                "fayda_id": "FAYDA-NEVER-REGISTERED",
+                "fayda_id": "1000000000000010",
                 "selfie_confirmed": True,
                 "selfie_liveness_score": 0.95,
                 "eligible_woman_or_girl": True,
@@ -291,3 +291,28 @@ class AuthPrivacyTests(ApiTestCase):
             ).status_code,
             403,
         )
+
+    def test_fayda_number_must_be_16_digits(self) -> None:
+        for invalid in ("12345", "123456789012345", "12345678901234567", "FAYDA-1234567890"):
+            reg = self.client.post(
+                "/auth/verify/fayda-sandbox",
+                json={
+                    "fayda_id": invalid,
+                    "selfie_confirmed": True,
+                    "selfie_liveness_score": 0.95,
+                    "eligible_woman_or_girl": True,
+                    "consent_accepted": True,
+                },
+            )
+            self.assertEqual(reg.status_code, 422, f"Expected 422 for {invalid}, got {reg.status_code}")
+
+            login = self.client.post(
+                "/auth/login/fayda-sandbox",
+                json={
+                    "fayda_id": invalid,
+                    "selfie_confirmed": True,
+                    "selfie_liveness_score": 0.95,
+                    "eligible_woman_or_girl": True,
+                },
+            )
+            self.assertEqual(login.status_code, 422, f"Expected 422 on login for {invalid}, got {login.status_code}")

@@ -461,18 +461,22 @@ export default function OnboardingPage() {
                     setFaceEnrolled(false);
                   }}
                 />
-                <div>
+                <div style={{ width: "100%" }}>
                   <Button
-                    type="link"
-                    style={{ paddingInline: 0 }}
+                    size="large"
+                    block
+                    style={{ minHeight: 52, fontWeight: 600 }}
                     onClick={() => {
                       setPrivacySetupEnabled(false);
                       savePrivacyGuardSettings({ enabled: false });
                       msgApi.info("Skipped Privacy Protection Setup. You can enable it anytime in Safety & Settings.");
                     }}
                   >
-                    Skip Setup for Now (enable later in Safety & Settings)
+                    Skip Setup for Now
                   </Button>
+                  <Typography.Text type="secondary" style={{ display: "block", marginTop: 8 }}>
+                    You can enable it later in Safety &amp; Settings.
+                  </Typography.Text>
                 </div>
               </Space>
             ) : (

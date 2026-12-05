@@ -17,7 +17,7 @@ class EvidenceTests(ApiTestCase):
         denied = self.client.post("/evidence/analyze", data={"text": "Help me"})
         self.assertIn(denied.status_code, (401, 403))
 
-        session = self.register_fayda_member("FAYDA-EVIDENCE-TEXT")
+        session = self.register_fayda_member("1000000000000011")
         headers = {"Authorization": f"Bearer {session['access_token']}"}
         message = "Someone is blackmailing me. My number is 0911000000."
         result = self.client.post("/evidence/analyze", headers=headers, data={"text": message, "language": "en"})
@@ -32,7 +32,7 @@ class EvidenceTests(ApiTestCase):
             self.assertEqual(db.query(Post).count(), 0)
 
     def test_image_hash_ocr_and_manual_fallback(self) -> None:
-        session = self.register_fayda_member("FAYDA-EVIDENCE-IMAGE")
+        session = self.register_fayda_member("1000000000000012")
         headers = {"Authorization": f"Bearer {session['access_token']}"}
         image = Image.new("RGB", (100, 40), "white")
         output = BytesIO()
@@ -60,7 +60,7 @@ class EvidenceTests(ApiTestCase):
         self.assertEqual(fallback.json()["transcript_source"], "manual")
 
     def test_rejects_unreadable_image(self) -> None:
-        session = self.register_fayda_member("FAYDA-EVIDENCE-INVALID")
+        session = self.register_fayda_member("1000000000000013")
         headers = {"Authorization": f"Bearer {session['access_token']}"}
         result = self.client.post(
             "/evidence/analyze", headers=headers,

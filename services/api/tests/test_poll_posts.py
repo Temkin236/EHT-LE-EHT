@@ -12,8 +12,8 @@ from tests.base_case import ApiTestCase
 
 class PollPostTests(ApiTestCase):
     def test_poll_votes_are_private_unique_and_changeable(self) -> None:
-        first = self.register_fayda_member("FAYDA-POLL-1001")
-        second = self.register_fayda_member("FAYDA-POLL-1002")
+        first = self.register_fayda_member("1000000000000022")
+        second = self.register_fayda_member("1000000000000023")
         first_headers = {"Authorization": f"Bearer {first['access_token']}"}
         second_headers = {"Authorization": f"Bearer {second['access_token']}"}
         circle = self.client.get("/circles", headers=first_headers).json()[0]
@@ -49,7 +49,7 @@ class PollPostTests(ApiTestCase):
         self.assertIsNone(removed.json()["my_poll_vote"])
 
     def test_question_reply_and_poll_option_privacy_warning(self) -> None:
-        session = self.register_fayda_member("FAYDA-POLL-1003")
+        session = self.register_fayda_member("1000000000000024")
         headers = {"Authorization": f"Bearer {session['access_token']}"}
         circle_id = self.client.get("/circles", headers=headers).json()[0]["id"]
         self.client.post(f"/circles/{circle_id}/join", headers=headers)
@@ -87,7 +87,7 @@ class PollPostTests(ApiTestCase):
         self.assertEqual(invalid.status_code, 400)
 
     def test_expired_parent_and_reply_purge_does_not_fail_list_circles(self) -> None:
-        session = self.register_fayda_member("FAYDA-POLL-1004")
+        session = self.register_fayda_member("1000000000000025")
         headers = {"Authorization": f"Bearer {session['access_token']}"}
         circle_id = self.client.get("/circles", headers=headers).json()[0]["id"]
         self.client.post(f"/circles/{circle_id}/join", headers=headers)
