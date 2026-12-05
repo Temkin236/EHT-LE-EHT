@@ -84,7 +84,8 @@ export default function OnboardingPage() {
           ],
           discarded_immediately: ["Fayda ID number, ID images, real name, and selfie"],
           encryption_scope: "Circle posts are server-moderated; companion chat stays on device.",
-          ai_prototype_notice: "Hackathon prototype calls backend Gemini after stripping identifiers.",
+          ai_prototype_notice:
+            "Automated safety moderation and AI Companion responses strip phone numbers, emails, handles, and URLs before processing.",
           authority_disclosure_policy:
             "ምርኩዝ never automatically forwards data to police; you control external reporting.",
           sandbox_mode: true,
@@ -117,7 +118,7 @@ export default function OnboardingPage() {
       return;
     }
     if (!selfieResult.confirmed) {
-      msgApi.warning("Please complete the live selfie liveness check first (FR-1.1).");
+      msgApi.warning("Please complete the live selfie liveness check first.");
       return;
     }
     if (!validatePrivacySetupBeforeSubmit()) return;
@@ -184,10 +185,7 @@ export default function OnboardingPage() {
       {contextHolder}
       <div className="ehit-page-head">
         <div style={{ display: "grid", gap: 6 }}>
-          <Space wrap size={8}>
-            <span className="ehit-eyebrow">Anonymous community entry</span>
-            <Tag color="purple" style={{ margin: 0 }}>Sandbox Mode (Test IDs Only)</Tag>
-          </Space>
+          <span className="ehit-eyebrow">Anonymous community entry</span>
           <h1 className="ehit-display ehit-display--page">
             <SafetyCertificateOutlined style={{ marginRight: 8, fontSize: 24, color: "var(--plum)" }} />
             Private Member Verification
@@ -199,7 +197,7 @@ export default function OnboardingPage() {
       </div>
 
       {disclosure && (
-        <Card title="Privacy & Prototype Disclosure">
+        <Card title="Privacy & Data Disclosure">
           <div style={{ display: "grid", gap: 14 }}>
             <div className="ehit-callout ehit-callout--sage">
               <Typography.Text strong style={{ color: "var(--sage)", fontSize: 13.5 }}>
@@ -220,7 +218,7 @@ export default function OnboardingPage() {
                 <Typography.Text type="secondary" style={{ fontSize: 13.5 }}>{disclosure.encryption_scope}</Typography.Text>
               </div>
               <div style={{ padding: "12px 14px", background: "var(--bg-canvas)", border: "1px solid var(--border)", borderRadius: 10 }}>
-                <Typography.Text strong style={{ display: "block", marginBottom: 4, fontSize: 13 }}>AI Prototype Notice</Typography.Text>
+                <Typography.Text strong style={{ display: "block", marginBottom: 4, fontSize: 13 }}>AI Safety Notice</Typography.Text>
                 <Typography.Text type="secondary" style={{ fontSize: 13.5 }}>{disclosure.ai_prototype_notice}</Typography.Text>
               </div>
               <div style={{ padding: "12px 14px", background: "var(--bg-canvas)", border: "1px solid var(--border)", borderRadius: 10 }}>
@@ -368,15 +366,15 @@ export default function OnboardingPage() {
             items={[
               {
                 key: "fayda",
-                label: "Fayda Sandbox + Selfie",
+                label: "Fayda ID + Live Selfie",
                 children: (
                   <Form layout="vertical" onFinish={submitFayda}>
                     <Form.Item
-                      label="Test Fayda ID (Demo Only)"
+                      label="Fayda ID"
                       name="fayda_id"
-                      rules={[{ required: true, min: 4, message: "Enter any test ID e.g. FAYDA-DEMO-101" }]}
+                      rules={[{ required: true, min: 4, message: "Enter your Fayda ID (at least 4 characters)" }]}
                     >
-                      <Input placeholder="e.g. FAYDA-DEMO-101" size="large" />
+                      <Input placeholder="Enter your Fayda ID" size="large" />
                     </Form.Item>
                     <LiveSelfieCheck value={selfieResult} onChange={setSelfieResult} />
                     <Button
@@ -400,15 +398,15 @@ export default function OnboardingPage() {
                     <Alert
                       type="success"
                       style={{ marginBottom: 14 }}
-                      title="Inclusive Access Route (FR-1.8)"
-                      description="Women without a Fayda ID can register using a single-use vouch code issued by a vetted partner women's organization. Demo test code: EHIT-VOUCH-2026"
+                      title="Partner Organization Vouch"
+                      description="Women without a Fayda ID can register using a single-use vouch code issued by a vetted partner organization."
                     />
                     <Form.Item
                       label="Partner Vouch Code"
                       name="vouch_code"
                       rules={[{ required: true, min: 4, message: "Enter partner vouch code" }]}
                     >
-                      <Input placeholder="EHIT-VOUCH-2026" size="large" />
+                      <Input placeholder="Enter partner vouch code" size="large" />
                     </Form.Item>
                     <Button type="primary" htmlType="submit" size="large" block loading={submitting}>
                       Redeem Partner Vouch & Join

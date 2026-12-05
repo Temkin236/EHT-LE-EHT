@@ -62,7 +62,7 @@ export default function CirclesPage() {
       <div className="ehit-surface" style={{ display: "grid", gap: 14, maxWidth: 560 }}>
         <h1 className="ehit-display ehit-display--page">Anonymous Circles</h1>
         <Typography.Text type="secondary" style={{ fontSize: 15 }}>
-          To keep circles women-only and safe from harassment, please complete quick sandbox or partner-vouch verification first.
+          To keep circles women-only and safe from harassment, please verify with Fayda ID or a partner vouch code first.
         </Typography.Text>
         <Space wrap size={10}>
           <Link href="/onboarding">

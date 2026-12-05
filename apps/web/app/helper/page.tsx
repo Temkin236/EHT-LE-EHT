@@ -89,7 +89,7 @@ export default function HelperPage() {
 
       <div className="ehit-callout ehit-callout--sage">
         <Typography.Text style={{ fontSize: 13.5 }}>
-          You see only what the member explicitly opted in to share (FR-4.6, FR-11.3). All queue views and replies are audit logged (FR-11.10).
+          You see only what the member explicitly opted in to share. All queue views and replies are audit logged.
         </Typography.Text>
       </div>
 

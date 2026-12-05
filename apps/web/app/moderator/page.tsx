@@ -111,7 +111,7 @@ export default function ModeratorPage() {
 
       <div className="ehit-callout ehit-callout--plum">
         <Typography.Text style={{ fontSize: 13.5 }}>
-          Privacy isolation (FR-9.1 / FR-11.7): Reviewers see content, AI reason, severity, and report counts only — never member identities or verification records.
+          Privacy isolation: Reviewers see content, AI reason, severity, and report counts only — never member identities or verification records.
         </Typography.Text>
       </div>
 
@@ -159,7 +159,7 @@ export default function ModeratorPage() {
       )}
 
       {logs.length > 0 && (
-        <Card title="Recent Moderator Audit Log (FR-9.2, AC-4)">
+        <Card title="Recent Moderator Audit Log">
           <div style={{ display: "grid", gap: 8 }}>
             {logs.slice(0, 15).map((l) => (
               <Typography.Text key={l.id} style={{ fontSize: 13 }}>

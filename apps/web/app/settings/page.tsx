@@ -164,7 +164,7 @@ export default function SettingsPage() {
         />
       </Card>
 
-      <Card title={<><LockOutlined /> Disguised Mode & PIN Lock (FR-10.2, UX-4)</>}>
+      <Card title={<><LockOutlined /> Disguised Mode & PIN Lock</>}>
         <Space orientation="vertical" size={12} style={{ width: "100%" }}>
           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8 }}>
             <Typography.Text>Open as Neutral Calculator</Typography.Text>
@@ -182,7 +182,7 @@ export default function SettingsPage() {
           </Space>
           <Divider style={{ margin: "8px 0" }} />
           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8 }}>
-            <Typography.Text>Discreet notifications (show no content or app name — FR-10.3)</Typography.Text>
+            <Typography.Text>Discreet notifications (hide content and app name)</Typography.Text>
             <Switch
               checked={discreetNotif}
               onChange={(checked) => {
@@ -311,7 +311,7 @@ export default function SettingsPage() {
       </Card>
 
       {member && (
-        <Card title="Your Data & Account Deletion (FR-1.5, PR-3)">
+        <Card title="Your Data & Account Deletion">
           <Space orientation="vertical" size={14} style={{ width: "100%" }}>
             <Alert
               type="warning"

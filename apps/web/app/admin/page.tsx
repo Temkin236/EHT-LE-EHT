@@ -227,7 +227,7 @@ export default function AdminConsolePage() {
 
       <div className="ehit-callout ehit-callout--plum">
         <Typography.Text strong style={{ fontSize: 13.5 }}>
-          Identity-Isolated Operations (FR-1.8, FR-1.9, FR-11.1, FR-11.10)
+          Identity-Isolated Operations
         </Typography.Text>
         <Typography.Text type="secondary" style={{ fontSize: 13.5 }}>
           Admins manage partner vouch codes, onboard or suspend verified helpers, and revoke infiltrator hashes cleanly without ever seeing raw Fayda IDs, member real names, or private evidence vaults.
@@ -249,7 +249,7 @@ export default function AdminConsolePage() {
       </Card>
 
       {/* Partner Vouch Token Issuance (FR-1.8) */}
-      <Card title={<Space><KeyOutlined /><span>Issue Partner Vouch Code (FR-1.8)</span></Space>}>
+      <Card title={<Space><KeyOutlined /><span>Issue Partner Vouch Code</span></Space>}>
         <Space orientation="vertical" size={14} style={{ width: "100%" }}>
           <Form
             form={vouchForm}
@@ -302,7 +302,7 @@ export default function AdminConsolePage() {
       </Card>
 
       {/* Helper Onboarding & Suspension (FR-11.1, FR-11.10) */}
-      <Card title={<Space><UserAddOutlined /><span>Onboard & Manage Verified Helpers (FR-11.1, FR-11.10)</span></Space>}>
+      <Card title={<Space><UserAddOutlined /><span>Onboard & Manage Verified Helpers</span></Space>}>
         <Space orientation="vertical" size={16} style={{ width: "100%" }}>
           <Form
             form={helperForm}
@@ -373,7 +373,7 @@ export default function AdminConsolePage() {
       </Card>
 
       {/* Infiltrator Credential Revocation (FR-1.9) */}
-      <Card title={<Space><StopOutlined /><span>Revoke Infiltrator & Block Credential Hash (FR-1.9)</span></Space>}>
+      <Card title={<Space><StopOutlined /><span>Revoke Infiltrator & Block Credential Hash</span></Space>}>
         <Space orientation="vertical" size={14} style={{ width: "100%" }}>
           <Space.Compact style={{ width: "100%" }}>
             <Input

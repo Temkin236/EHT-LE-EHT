@@ -77,7 +77,7 @@ export default function PartnerDashboardPage() {
 
       <div className="ehit-callout ehit-callout--sage">
         <Typography.Text strong style={{ fontSize: 13.5, color: "var(--sage)" }}>
-          Privacy Guarantee (FR-8.1–8.3, FR-11.8)
+          Privacy Guarantee
         </Typography.Text>
         <Typography.Text type="secondary" style={{ fontSize: 13.5 }}>
           This dashboard exposes aggregated counts by abuse type, language, and region band only. Cells with fewer than 10 distinct members are suppressed, and handles or posts are never shown.

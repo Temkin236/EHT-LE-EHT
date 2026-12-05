@@ -67,8 +67,8 @@ def get_pre_verification_disclosure() -> DisclosureResponse:
             "AI Companion history stays on your device by default, and private helper consultation notes are shared only with your chosen opt-in."
         ),
         ai_prototype_notice=(
-            "Hackathon prototype notice: server-side moderation and AI Companion call a hosted Gemini backend "
-            "after stripping phone numbers, emails, handles, and URLs. No member handles or identity records are sent."
+            "Automated safety moderation and AI Companion responses strip phone numbers, emails, handles, and URLs before processing. "
+            "Member handles and verification records are never shared."
         ),
         authority_disclosure_policy=(
             "ምርኩዝ is not a police reporting channel and does not automatically forward member information to authorities. "

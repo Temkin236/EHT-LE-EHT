@@ -575,7 +575,7 @@ export default function CircleDetailPage() {
         <Alert
           type="warning"
           showIcon
-          title="Cannot Publish Public Accusation Naming an Individual (FR-3.8)"
+          title="Cannot Publish Public Accusation Naming an Individual"
           description={blockedReason}
           action={
             <Button size="small" onClick={() => setHandoffOpen(true)}>
@@ -758,7 +758,7 @@ export default function CircleDetailPage() {
             <Input.TextArea rows={3} placeholder="Optional non-identifying context..." />
           </Form.Item>
           <Form.Item name="opt_in_confirmed" valuePropName="checked" rules={[{ required: true }]}>
-            <Checkbox>I opt in to share this request with a verified helper (FR-4.6).</Checkbox>
+            <Checkbox>I opt in to share this request with a verified helper.</Checkbox>
           </Form.Item>
           <Button type="primary" htmlType="submit" block>
             Send Structured Request

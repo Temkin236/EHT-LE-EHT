@@ -60,10 +60,10 @@ export default function StaffLoginPage() {
         <Space orientation="vertical" size={16} style={{ width: "100%" }}>
           <div className="ehit-callout ehit-callout--plum">
             <Typography.Text strong style={{ fontSize: 13.5 }}>
-              Demo Prototype Credentials (Non-Production)
+              Authorized Operations Access
             </Typography.Text>
             <Typography.Text type="secondary" style={{ fontSize: 13 }}>
-              Moderator: Mod-Selam / demo-mod-pin · Helper: Helper-EWLA / demo-helper-pin · Partner Analyst: Partner-UNW / demo-partner-pin · Admin: Admin-Core (uses ADMIN_BOOTSTRAP_TOKEN from .env)
+              Sign in with your assigned moderator, helper, partner analyst, or administrator credentials.
             </Typography.Text>
           </div>
 
@@ -78,10 +78,10 @@ export default function StaffLoginPage() {
 
           <Form layout="vertical" onFinish={onFinish}>
             <Form.Item label="Role Handle" name="handle" rules={[{ required: true }]}>
-              <Input placeholder="Mod-Selam" size="large" />
+              <Input placeholder="Enter staff handle" size="large" />
             </Form.Item>
             <Form.Item label="Secret / PIN" name="secret" rules={[{ required: true }]}>
-              <Input.Password placeholder="demo-mod-pin" size="large" />
+              <Input.Password placeholder="Enter secret or PIN" size="large" />
             </Form.Item>
             <Button type="primary" htmlType="submit" size="large" block loading={loading}>
               Sign In
