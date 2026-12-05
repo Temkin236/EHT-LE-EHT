@@ -1,4 +1,4 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import { Geist } from "next/font/google";
 import { Suspense } from "react";
 import { AppShell } from "@/src/components/AppShell";
@@ -12,6 +12,18 @@ const geistSans = Geist({
 export const metadata: Metadata = {
   title: "Ehit Le Ehit",
   description: "Privacy-first women-only online support space and multilingual safety tools.",
+  appleWebApp: {
+    capable: true,
+    statusBarStyle: "default",
+    title: "Ehit Le Ehit",
+  },
+};
+
+export const viewport: Viewport = {
+  width: "device-width",
+  initialScale: 1,
+  viewportFit: "cover",
+  themeColor: "#5B3E6B",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {

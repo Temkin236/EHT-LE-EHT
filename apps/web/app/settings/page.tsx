@@ -1,18 +1,25 @@
 "use client";
 
 import React, { useEffect, useState } from "react";
-import { Alert, Button, Card, Divider, Input, Modal, Select, Space, Switch, Typography, message } from "antd";
-import { DeleteOutlined, DownloadOutlined, LockOutlined, SettingOutlined } from "@ant-design/icons";
+import { Alert, Button, Card, Divider, Input, Modal, Select, Space, Switch, Tag, Typography, message } from "antd";
+import { DeleteOutlined, DownloadOutlined, LockOutlined, ReloadOutlined, SettingOutlined } from "@ant-design/icons";
 import Link from "next/link";
 import { apiFetch } from "@/src/lib/api";
 import { deleteEvidenceVault } from "@/src/lib/evidence-vault";
 import { useEhitApp } from "@/src/components/AppShell";
 import { PrivacyGuardEnrollment } from "@/src/components/PrivacyGuard";
+import {
+  type CameraPermissionState,
+  queryCameraPermission,
+  subscribeCameraPermission,
+} from "@/src/lib/camera";
 import { LANGUAGES, type LanguageCode } from "@/src/lib/i18n";
 import {
   clearFaceTemplate,
+  type DecoyScreenMode,
   getDiscreetNotifications,
   getDisguisedConfig,
+  getEnrolledFaceTemplateMeta,
   getPrivacyGuardSettings,
   savePrivacyGuardSettings,
   setDiscreetNotifications,
@@ -20,14 +27,29 @@ import {
   wipeSensitiveDeviceState,
 } from "@/src/lib/storage";
 
+function permissionTag(state: CameraPermissionState) {
+  switch (state) {
+    case "granted":
+      return <Tag color="green">Granted</Tag>;
+    case "denied":
+      return <Tag color="red">Denied</Tag>;
+    case "unsupported":
+      return <Tag color="orange">Unavailable on this device/browser</Tag>;
+    default:
+      return <Tag color="blue">Prompt (will ask on activation)</Tag>;
+  }
+}
+
 export default function SettingsPage() {
   const { lang, setLang, member, refreshMember, lockToDecoy } = useEhitApp();
   const [disguised, setDisguised] = useState(false);
   const [pin, setPin] = useState("2468");
   const [discreetNotif, setDiscreetNotif] = useState(true);
   const [pgEnabled, setPgEnabled] = useState(false);
-  const [pgDecoy, setPgDecoy] = useState<"calculator" | "notes">("calculator");
+  const [pgDecoy, setPgDecoy] = useState<DecoyScreenMode>("recipe");
   const [pgLowFps, setPgLowFps] = useState(false);
+  const [hasTemplate, setHasTemplate] = useState(false);
+  const [cameraPerm, setCameraPerm] = useState<CameraPermissionState>("prompt");
   const [confirmDeleteOpen, setConfirmDeleteOpen] = useState(false);
   const [msgApi, contextHolder] = message.useMessage();
 
@@ -43,9 +65,19 @@ export default function SettingsPage() {
       setPgEnabled(pg.enabled);
       setPgDecoy(pg.decoy);
       setPgLowFps(pg.lowFps);
+      setHasTemplate(getEnrolledFaceTemplateMeta().enrolled);
     });
+
+    queryCameraPermission().then((state) => {
+      if (active) setCameraPerm(state);
+    });
+    const unsubPerm = subscribeCameraPermission((state) => {
+      if (active) setCameraPerm(state);
+    });
+
     return () => {
       active = false;
+      unsubPerm();
     };
   }, []);
 
@@ -123,7 +155,7 @@ export default function SettingsPage() {
 
       <Card title={<><LockOutlined /> Disguised Mode & PIN Lock (FR-10.2, UX-4)</>}>
         <Space orientation="vertical" size={12} style={{ width: "100%" }}>
-          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8 }}>
             <Typography.Text>Open as Neutral Calculator</Typography.Text>
             <Switch checked={disguised} onChange={(checked) => saveDisguise(checked, pin)} />
           </div>
@@ -138,7 +170,7 @@ export default function SettingsPage() {
             <Button onClick={lockToDecoy}>Test Lock Screen Now</Button>
           </Space>
           <Divider style={{ margin: "8px 0" }} />
-          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8 }}>
             <Typography.Text>Discreet notifications (show no content or app name — FR-10.3)</Typography.Text>
             <Switch
               checked={discreetNotif}
@@ -151,21 +183,26 @@ export default function SettingsPage() {
         </Space>
       </Card>
 
-      <Card title="Privacy Guard — On-Device Screen Protection (Section 15)">
-        <Space orientation="vertical" size={12} style={{ width: "100%" }}>
-          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-            <Typography.Text>Enable Privacy Guard (Opt-In, Off by Default)</Typography.Text>
+      <Card title="Privacy Protection — On-Device Face Guard">
+        <Space orientation="vertical" size={14} style={{ width: "100%" }}>
+          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8 }}>
+            <Typography.Text>Enable Privacy Protection</Typography.Text>
             <Switch
+              aria-label="Enable Privacy Protection"
               checked={pgEnabled}
               onChange={(checked) => {
+                if (checked && !hasTemplate) {
+                  msgApi.info("Enroll your face below for identity verification, or use camera presence detection.");
+                }
                 setPgEnabled(checked);
                 savePrivacyGuardSettings({ enabled: checked });
                 refreshMember();
               }}
             />
           </div>
-          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-            <Typography.Text>Battery-saver low frame rate (PG-9)</Typography.Text>
+
+          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8 }}>
+            <Typography.Text>Battery-saver monitoring mode (lower frame rate)</Typography.Text>
             <Switch
               checked={pgLowFps}
               onChange={(checked) => {
@@ -175,23 +212,90 @@ export default function SettingsPage() {
               }}
             />
           </div>
+
+          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 8 }}>
+            <Typography.Text>Camera permission status</Typography.Text>
+            <Space size={6}>
+              {permissionTag(cameraPerm)}
+              <Button
+                size="small"
+                icon={<ReloadOutlined />}
+                onClick={() => queryCameraPermission().then(setCameraPerm)}
+              >
+                Refresh
+              </Button>
+            </Space>
+          </div>
+
+          {cameraPerm === "denied" && (
+            <Alert
+              type="warning"
+              showIcon
+              title="Camera permission is blocked"
+              description="When Privacy Protection is active and camera access is denied, sensitive screens stay covered by your decoy screen until you allow camera access in browser/device settings or unlock with your PIN."
+            />
+          )}
+
           <div>
-            <Typography.Text style={{ display: "block", marginBottom: 4 }}>Decoy Screen (PG-4)</Typography.Text>
+            <Typography.Text style={{ display: "block", marginBottom: 4 }}>Decoy Screen</Typography.Text>
             <Select
               value={pgDecoy}
               onChange={(val) => {
                 setPgDecoy(val);
                 savePrivacyGuardSettings({ decoy: val });
                 refreshMember();
+                msgApi.success("Decoy screen updated.");
               }}
-              style={{ width: 220 }}
+              style={{ width: "100%", maxWidth: 260 }}
               options={[
+                { value: "recipe", label: "Everyday Recipes (Default)" },
                 { value: "calculator", label: "Standard Calculator" },
-                { value: "notes", label: "Quick Grocery Notes" },
+                { value: "notes", label: "Quick Notes" },
               ]}
             />
           </div>
-          <PrivacyGuardEnrollment onEnrolled={() => refreshMember()} />
+
+          <Divider style={{ margin: "4px 0" }} />
+
+          <PrivacyGuardEnrollment
+            mode="settings"
+            onEnrolled={(meta) => {
+              setHasTemplate(meta.enrolled);
+              refreshMember();
+              msgApi.success("Facial template saved locally.");
+            }}
+            onDeleted={() => {
+              setHasTemplate(false);
+              setPgEnabled(false);
+              refreshMember();
+              msgApi.info("Facial template deleted and Privacy Protection turned off.");
+            }}
+          />
+
+          <Card size="small" style={{ background: "#FCFBF8" }} title="How your biometric information is processed">
+            <Space orientation="vertical" size={6}>
+              <Typography.Text type="secondary" style={{ fontSize: 13 }}>
+                • <strong>100% On-Device Processing:</strong> Face detection, 3D head-pose estimation (detecting when you
+                turn away), and 128-dimension facial recognition run locally in your browser via MediaPipe and a local
+                facial recognition model.
+              </Typography.Text>
+              <Typography.Text type="secondary" style={{ fontSize: 13 }}>
+                • <strong>No Photos or Server Uploads:</strong> Raw camera frames and photographs are never saved and
+                never transmitted to any server. Only an AES-GCM encrypted mathematical descriptor is stored on this
+                device.
+              </Typography.Text>
+              <Typography.Text type="secondary" style={{ fontSize: 13 }}>
+                • <strong>Mobile &amp; PWA Behavior:</strong> Mobile browsers pause webcam access when you switch apps or
+                lock your phone. Whenever the app loses camera access or goes to the background, it keeps sensitive
+                content hidden behind the decoy screen until your identity and forward gaze are verified again (or you
+                enter your PIN).
+              </Typography.Text>
+              <Typography.Text type="secondary" style={{ fontSize: 13 }}>
+                • <strong>Known Limits:</strong> Privacy Protection defends against shoulder-surfing and casual snooping,
+                not physical coercion where someone forces you to look at your phone or give up your PIN.
+              </Typography.Text>
+            </Space>
+          </Card>
         </Space>
       </Card>
 

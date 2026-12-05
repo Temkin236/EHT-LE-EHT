@@ -1,9 +1,20 @@
 "use client";
 
-import React, { useCallback, useEffect, useRef, useState } from "react";
-import { Alert, Button, Progress, Space, Tag, Typography } from "antd";
+import React, { useCallback, useEffect, useId, useRef, useState } from "react";
+import { Alert, Button, Space, Tag, Typography } from "antd";
 import { CameraOutlined, CheckCircleOutlined, ReloadOutlined, VideoCameraOutlined } from "@ant-design/icons";
-import { computeHeadYawRatio, extractBlinkScore, loadFaceLandmarker } from "@/src/lib/faceVision";
+import {
+  attachVideoStream,
+  broadcastReleaseOtherCameras,
+  classifyCameraError,
+  hasCameraSupport,
+  requestFrontCameraStream,
+  stopCameraStream,
+  subscribeReleaseCameras,
+  watchCameraStreamLifecycle,
+} from "@/src/lib/camera";
+import { computeHeadYawRatio, detectFaceLandmarksForVideo, extractBlinkScore, loadFaceLandmarker } from "@/src/lib/faceVision";
+import { CameraPreview } from "@/src/components/CameraPreview";
 
 export interface SelfieVerificationResult {
   confirmed: boolean;
@@ -21,10 +32,12 @@ interface LiveSelfieCheckProps {
  * Discards camera stream immediately on pass/cancel; zero images ever leave the browser.
  */
 export function LiveSelfieCheck({ value, onChange }: LiveSelfieCheckProps) {
+  const sourceId = useId();
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const streamRef = useRef<MediaStream | null>(null);
   const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const landmarkerRef = useRef<{ close: () => void } | null>(null);
+  const landmarkerRef = useRef<Awaited<ReturnType<typeof loadFaceLandmarker>> | null>(null);
+  const unwatchLifecycleRef = useRef<(() => void) | null>(null);
 
   const [stage, setStage] = useState<"idle" | "starting" | "checking" | "passed" | "no_camera">(
     value.confirmed ? "passed" : "idle"
@@ -37,22 +50,30 @@ export function LiveSelfieCheck({ value, onChange }: LiveSelfieCheckProps) {
       clearTimeout(timerRef.current);
       timerRef.current = null;
     }
+    if (unwatchLifecycleRef.current) {
+      unwatchLifecycleRef.current();
+      unwatchLifecycleRef.current = null;
+    }
     if (landmarkerRef.current) {
       landmarkerRef.current.close();
       landmarkerRef.current = null;
     }
-    if (streamRef.current) {
-      streamRef.current.getTracks().forEach((tr) => tr.stop());
-      streamRef.current = null;
-    }
-    if (videoRef.current) {
-      videoRef.current.srcObject = null;
-    }
+    stopCameraStream(streamRef.current, videoRef.current);
+    streamRef.current = null;
   }, []);
 
   useEffect(() => {
-    return () => stopCamera();
-  }, [stopCamera]);
+    const unsubscribeRelease = subscribeReleaseCameras(sourceId, () => {
+      if (streamRef.current) {
+        stopCamera();
+        setStage((prev) => (prev === "passed" ? "passed" : "idle"));
+      }
+    });
+    return () => {
+      unsubscribeRelease();
+      stopCamera();
+    };
+  }, [sourceId, stopCamera]);
 
   const finishPass = useCallback(
     (method: SelfieVerificationResult["method"], livenessScore: number) => {
@@ -72,6 +93,7 @@ export function LiveSelfieCheck({ value, onChange }: LiveSelfieCheckProps) {
       canvas.height = 48;
       const ctx = canvas.getContext("2d", { willReadFrequently: true });
       if (!ctx) {
+        stopCamera();
         setStage("no_camera");
         return;
       }
@@ -118,41 +140,43 @@ export function LiveSelfieCheck({ value, onChange }: LiveSelfieCheckProps) {
   );
 
   const startLiveCheck = async () => {
+    broadcastReleaseOtherCameras(sourceId);
     stopCamera();
     onChange({ confirmed: false, livenessScore: 0, method: "mediapipe_face_landmarker" });
     setStage("starting");
     setProgress(10);
     setPromptMsg("Starting camera and loading on-device face liveness check...");
 
-    if (!navigator.mediaDevices?.getUserMedia) {
+    if (!hasCameraSupport()) {
       setStage("no_camera");
       setPromptMsg("No browser camera API available on this device.");
       return;
     }
 
     try {
-      const stream = await navigator.mediaDevices.getUserMedia({
-        video: { facingMode: "user", width: { ideal: 360 }, height: { ideal: 270 } },
-        audio: false,
-      });
+      const stream = await requestFrontCameraStream({ width: 360, height: 270 });
       streamRef.current = stream;
+
+      unwatchLifecycleRef.current = watchCameraStreamLifecycle(stream, (reason) => {
+        stopCamera();
+        setStage("no_camera");
+        setPromptMsg(reason);
+      });
 
       const video = videoRef.current;
       if (!video) {
         stopCamera();
         return;
       }
-      video.srcObject = stream;
-      await video.play();
+      await attachVideoStream(video, stream);
       setStage("checking");
       setProgress(25);
 
       let landmarker;
       try {
-        landmarker = await loadFaceLandmarker({ outputFaceBlendshapes: true });
+        landmarker = await loadFaceLandmarker({ outputFaceBlendshapes: true, numFaces: 2 });
         landmarkerRef.current = landmarker;
       } catch {
-        // If MediaPipe model download is offline, fall back to live camera motion verification
         runCanvasMotionFallback(video);
         return;
       }
@@ -168,7 +192,7 @@ export function LiveSelfieCheck({ value, onChange }: LiveSelfieCheckProps) {
         if (!streamRef.current || !landmarkerRef.current || !videoRef.current) return;
         attempts += 1;
         if (videoRef.current.readyState >= 2) {
-          const res = landmarker.detectForVideo(videoRef.current, performance.now());
+          const res = detectFaceLandmarksForVideo(landmarkerRef.current, videoRef.current);
           const faces = res.faceLandmarks || [];
           if (faces.length === 0) {
             setPromptMsg("No face detected — look directly into the camera.");
@@ -205,10 +229,10 @@ export function LiveSelfieCheck({ value, onChange }: LiveSelfieCheckProps) {
       };
 
       timerRef.current = setTimeout(tick, 180);
-    } catch {
+    } catch (err) {
       stopCamera();
       setStage("no_camera");
-      setPromptMsg("Camera access was denied or no webcam was found.");
+      setPromptMsg(classifyCameraError(err).message);
     }
   };
 
@@ -228,23 +252,12 @@ export function LiveSelfieCheck({ value, onChange }: LiveSelfieCheckProps) {
         )}
       </div>
 
-      <video
-        ref={videoRef}
-        muted
-        playsInline
-        style={{
-          width: "100%",
-          maxWidth: 260,
-          borderRadius: 14,
-          background: "#EFEAE0",
-          transform: "scaleX(-1)",
-          display: stage === "starting" || stage === "checking" ? "block" : "none",
-        }}
+      <CameraPreview
+        videoRef={videoRef}
+        active={stage === "starting" || stage === "checking"}
+        progress={stage === "starting" || stage === "checking" ? progress : undefined}
+        maxWidth={260}
       />
-
-      {(stage === "starting" || stage === "checking") && (
-        <Progress percent={progress} size="small" strokeColor="#3D6B5E" />
-      )}
 
       <Typography.Text type="secondary" style={{ fontSize: 13 }}>
         {promptMsg}
@@ -275,10 +288,7 @@ export function LiveSelfieCheck({ value, onChange }: LiveSelfieCheckProps) {
         )}
 
         {stage === "no_camera" && (
-          <Button
-            type="dashed"
-            onClick={() => finishPass("sandbox_fallback", 0.85)}
-          >
+          <Button type="dashed" onClick={() => finishPass("sandbox_fallback", 0.85)}>
             Use Hackathon Sandbox Fallback (No Webcam)
           </Button>
         )}
@@ -295,4 +305,3 @@ export function LiveSelfieCheck({ value, onChange }: LiveSelfieCheckProps) {
     </Space>
   );
 }
-

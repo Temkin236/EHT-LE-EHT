@@ -1,5 +1,6 @@
 "use client";
 
+import type { EnrolledFaceTemplate } from "./faceVision";
 import type { LanguageCode } from "./i18n";
 
 export interface StoredMember {
@@ -35,6 +36,7 @@ const KEYS = {
   privacyGuardDecoy: "ehit_pg_decoy",
   privacyGuardLowFps: "ehit_pg_low_fps",
   privacyGuardTemplate: "ehit_pg_encrypted_template",
+  privacyGuardTemplateMeta: "ehit_pg_template_meta",
 };
 
 function safeGet(key: string): string | null {
@@ -143,17 +145,24 @@ export function clearCompanionHistory(): void {
   window.localStorage.removeItem(KEYS.companionHistory);
 }
 
+export type DecoyScreenMode = "recipe" | "calculator" | "notes";
+
 export interface PrivacyGuardSettings {
   enabled: boolean;
-  decoy: "calculator" | "notes";
+  decoy: DecoyScreenMode;
   lowFps: boolean;
   hasEnrolledTemplate: boolean;
 }
 
 export function getPrivacyGuardSettings(): PrivacyGuardSettings {
+  const storedDecoy = safeGet(KEYS.privacyGuardDecoy);
+  const decoy: DecoyScreenMode =
+    storedDecoy === "calculator" || storedDecoy === "notes" || storedDecoy === "recipe"
+      ? storedDecoy
+      : "recipe";
   return {
     enabled: safeGet(KEYS.privacyGuardEnabled) === "1",
-    decoy: safeGet(KEYS.privacyGuardDecoy) === "notes" ? "notes" : "calculator",
+    decoy,
     lowFps: safeGet(KEYS.privacyGuardLowFps) === "1",
     hasEnrolledTemplate: Boolean(safeGet(KEYS.privacyGuardTemplate)),
   };
@@ -165,58 +174,250 @@ export function savePrivacyGuardSettings(partial: Partial<PrivacyGuardSettings>)
   if (partial.lowFps !== undefined) safeSet(KEYS.privacyGuardLowFps, partial.lowFps ? "1" : "0");
 }
 
-/**
- * Encrypts on-device facial geometry descriptor using Web Crypto AES-GCM (PG-1).
- * Never leaves the browser and is never linked to member handle or server records.
- */
-export async function saveEncryptedFaceTemplate(descriptor: number[]): Promise<void> {
-  if (typeof window === "undefined" || !window.crypto?.subtle) {
-    safeSet(KEYS.privacyGuardTemplate, JSON.stringify({ plainFallback: descriptor }));
-    return;
-  }
-  const keyBytes = window.crypto.getRandomValues(new Uint8Array(32));
-  const iv = window.crypto.getRandomValues(new Uint8Array(12));
-  const cryptoKey = await window.crypto.subtle.importKey("raw", keyBytes, "AES-GCM", false, ["encrypt"]);
-  const encoded = new TextEncoder().encode(JSON.stringify(descriptor));
-  const cipher = await window.crypto.subtle.encrypt({ name: "AES-GCM", iv }, cryptoKey, encoded);
-
-  const toB64 = (buf: ArrayBuffer | Uint8Array) =>
-    btoa(String.fromCharCode(...new Uint8Array(buf instanceof ArrayBuffer ? buf : buf.buffer)));
-
-  safeSet(
-    KEYS.privacyGuardTemplate,
-    JSON.stringify({
-      alg: "AES-GCM",
-      k: toB64(keyBytes),
-      iv: toB64(iv),
-      ct: toB64(cipher),
-    })
-  );
+export interface EnrolledFaceTemplateMeta {
+  enrolled: boolean;
+  enrolledAt?: string;
+  sampleCount?: number;
+  algorithm?: string;
 }
 
-export async function loadDecryptedFaceTemplate(): Promise<number[] | null> {
-  const raw = safeGet(KEYS.privacyGuardTemplate);
-  if (!raw) return null;
+export function getEnrolledFaceTemplateMeta(): EnrolledFaceTemplateMeta {
+  const hasTemplate = Boolean(safeGet(KEYS.privacyGuardTemplate));
+  if (!hasTemplate) return { enrolled: false };
+  const rawMeta = safeGet(KEYS.privacyGuardTemplateMeta);
+  if (!rawMeta) return { enrolled: true };
   try {
-    const parsed = JSON.parse(raw);
-    if (parsed.plainFallback) return parsed.plainFallback as number[];
-    if (!window.crypto?.subtle) return null;
-    const fromB64 = (s: string) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0));
-    const key = await window.crypto.subtle.importKey("raw", fromB64(parsed.k), "AES-GCM", false, ["decrypt"]);
-    const plain = await window.crypto.subtle.decrypt(
-      { name: "AES-GCM", iv: fromB64(parsed.iv) },
-      key,
-      fromB64(parsed.ct)
+    const parsed = JSON.parse(rawMeta) as Omit<EnrolledFaceTemplateMeta, "enrolled">;
+    return { enrolled: true, ...parsed };
+  } catch {
+    return { enrolled: true };
+  }
+}
+
+function bytesToBase64(bytes: Uint8Array): string {
+  let binary = "";
+  const chunk = 0x8000;
+  for (let i = 0; i < bytes.length; i += chunk) {
+    binary += String.fromCharCode(...bytes.subarray(i, i + chunk));
+  }
+  return btoa(binary);
+}
+
+function base64ToBytes(b64: string): Uint8Array<ArrayBuffer> {
+  const bin = atob(b64);
+  const bytes = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i += 1) {
+    bytes[i] = bin.charCodeAt(i);
+  }
+  return bytes;
+}
+
+const PG_IDB_NAME = "ehit_pg_keystore";
+const PG_IDB_STORE = "keys";
+const PG_IDB_KEY_ID = "face_template_aes_key";
+
+function openKeystoreDb(): Promise<IDBDatabase> {
+  return new Promise((resolve, reject) => {
+    if (typeof window === "undefined" || !window.indexedDB) {
+      reject(new Error("IndexedDB unavailable"));
+      return;
+    }
+    const req = window.indexedDB.open(PG_IDB_NAME, 1);
+    req.onupgradeneeded = () => {
+      const db = req.result;
+      if (!db.objectStoreNames.contains(PG_IDB_STORE)) {
+        db.createObjectStore(PG_IDB_STORE);
+      }
+    };
+    req.onsuccess = () => resolve(req.result);
+    req.onerror = () => reject(req.error ?? new Error("IndexedDB open failed"));
+  });
+}
+
+async function getOrCreateIdbKey(): Promise<CryptoKey | null> {
+  if (typeof window === "undefined" || !window.crypto?.subtle) return null;
+  try {
+    const db = await openKeystoreDb();
+    const existing = await new Promise<CryptoKey | undefined>((resolve, reject) => {
+      const tx = db.transaction(PG_IDB_STORE, "readonly");
+      const req = tx.objectStore(PG_IDB_STORE).get(PG_IDB_KEY_ID);
+      req.onsuccess = () => resolve(req.result as CryptoKey | undefined);
+      req.onerror = () => reject(req.error);
+    });
+    if (existing) {
+      db.close();
+      return existing;
+    }
+    const freshKey = await window.crypto.subtle.generateKey(
+      { name: "AES-GCM", length: 256 },
+      false,
+      ["encrypt", "decrypt"]
     );
-    return JSON.parse(new TextDecoder().decode(plain)) as number[];
+    await new Promise<void>((resolve, reject) => {
+      const tx = db.transaction(PG_IDB_STORE, "readwrite");
+      const req = tx.objectStore(PG_IDB_STORE).put(freshKey, PG_IDB_KEY_ID);
+      req.onsuccess = () => resolve();
+      req.onerror = () => reject(req.error);
+    });
+    db.close();
+    return freshKey;
   } catch {
     return null;
   }
 }
 
-export function clearFaceTemplate(): void {
+async function loadIdbKey(): Promise<CryptoKey | null> {
+  try {
+    const db = await openKeystoreDb();
+    const key = await new Promise<CryptoKey | undefined>((resolve, reject) => {
+      const tx = db.transaction(PG_IDB_STORE, "readonly");
+      const req = tx.objectStore(PG_IDB_STORE).get(PG_IDB_KEY_ID);
+      req.onsuccess = () => resolve(req.result as CryptoKey | undefined);
+      req.onerror = () => reject(req.error);
+    });
+    db.close();
+    return key ?? null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Encrypts on-device facial template using Web Crypto AES-GCM with a non-extractable
+ * key in IndexedDB (falling back to localStorage AES-GCM if IndexedDB is restricted).
+ * Never leaves the browser and is never linked to member handle or server records.
+ */
+export async function saveEncryptedFaceTemplate(
+  templateOrVector: EnrolledFaceTemplate | number[]
+): Promise<void> {
+  const template: EnrolledFaceTemplate = Array.isArray(templateOrVector)
+    ? {
+        version: 2,
+        algorithm: "mediapipe_3d_geometry",
+        centroid: templateOrVector,
+        samples: [templateOrVector],
+        geometryCentroid: templateOrVector,
+        sampleCount: 1,
+        enrolledAt: new Date().toISOString(),
+        consentAcceptedAt: new Date().toISOString(),
+      }
+    : templateOrVector;
+
+  safeSet(
+    KEYS.privacyGuardTemplateMeta,
+    JSON.stringify({
+      enrolledAt: template.enrolledAt,
+      sampleCount: template.sampleCount,
+      algorithm: template.algorithm,
+    })
+  );
+
+  if (typeof window === "undefined" || !window.crypto?.subtle) {
+    safeSet(KEYS.privacyGuardTemplate, JSON.stringify({ plainFallback: template }));
+    return;
+  }
+
+  const iv = window.crypto.getRandomValues(new Uint8Array(12));
+  const encoded = new TextEncoder().encode(JSON.stringify(template));
+  const idbKey = await getOrCreateIdbKey();
+
+  if (idbKey) {
+    const cipher = await window.crypto.subtle.encrypt({ name: "AES-GCM", iv }, idbKey, encoded);
+    safeSet(
+      KEYS.privacyGuardTemplate,
+      JSON.stringify({
+        alg: "AES-GCM-IDB",
+        iv: bytesToBase64(iv),
+        ct: bytesToBase64(new Uint8Array(cipher)),
+      })
+    );
+    return;
+  }
+
+  const keyBytes = window.crypto.getRandomValues(new Uint8Array(32));
+  const cryptoKey = await window.crypto.subtle.importKey("raw", keyBytes, "AES-GCM", false, ["encrypt"]);
+  const cipher = await window.crypto.subtle.encrypt({ name: "AES-GCM", iv }, cryptoKey, encoded);
+
+  safeSet(
+    KEYS.privacyGuardTemplate,
+    JSON.stringify({
+      alg: "AES-GCM",
+      k: bytesToBase64(keyBytes),
+      iv: bytesToBase64(iv),
+      ct: bytesToBase64(new Uint8Array(cipher)),
+    })
+  );
+}
+
+export async function loadDecryptedFaceTemplate(): Promise<EnrolledFaceTemplate | null> {
+  const raw = safeGet(KEYS.privacyGuardTemplate);
+  if (!raw) return null;
+  try {
+    const parsed = JSON.parse(raw);
+    let decoded: unknown = null;
+
+    if (parsed.plainFallback) {
+      decoded = parsed.plainFallback;
+    } else if (parsed.alg === "AES-GCM-IDB") {
+      if (!window.crypto?.subtle) return null;
+      const key = await loadIdbKey();
+      if (!key) return null;
+      const plain = await window.crypto.subtle.decrypt(
+        { name: "AES-GCM", iv: base64ToBytes(parsed.iv) },
+        key,
+        base64ToBytes(parsed.ct)
+      );
+      decoded = JSON.parse(new TextDecoder().decode(plain));
+    } else if (parsed.alg === "AES-GCM" && parsed.k) {
+      if (!window.crypto?.subtle) return null;
+      const key = await window.crypto.subtle.importKey(
+        "raw",
+        base64ToBytes(parsed.k),
+        "AES-GCM",
+        false,
+        ["decrypt"]
+      );
+      const plain = await window.crypto.subtle.decrypt(
+        { name: "AES-GCM", iv: base64ToBytes(parsed.iv) },
+        key,
+        base64ToBytes(parsed.ct)
+      );
+      decoded = JSON.parse(new TextDecoder().decode(plain));
+    }
+
+    if (!decoded) return null;
+    if (Array.isArray(decoded)) {
+      return {
+        version: 2,
+        algorithm: "mediapipe_3d_geometry",
+        centroid: decoded as number[],
+        samples: [decoded as number[]],
+        geometryCentroid: decoded as number[],
+        sampleCount: 1,
+        enrolledAt: "",
+        consentAcceptedAt: "",
+      };
+    }
+    return decoded as EnrolledFaceTemplate;
+  } catch {
+    return null;
+  }
+}
+
+export function clearFaceTemplate(options?: { disableGuard?: boolean }): void {
   if (typeof window === "undefined") return;
   window.localStorage.removeItem(KEYS.privacyGuardTemplate);
-  safeSet(KEYS.privacyGuardEnabled, "0");
+  window.localStorage.removeItem(KEYS.privacyGuardTemplateMeta);
+  if (options?.disableGuard !== false) {
+    safeSet(KEYS.privacyGuardEnabled, "0");
+  }
+  openKeystoreDb()
+    .then((db) => {
+      const tx = db.transaction(PG_IDB_STORE, "readwrite");
+      tx.objectStore(PG_IDB_STORE).delete(PG_IDB_KEY_ID);
+      tx.oncomplete = () => db.close();
+      tx.onerror = () => db.close();
+    })
+    .catch(() => {});
 }
 
