@@ -108,8 +108,7 @@ export default function OnboardingPage() {
           ],
           discarded_immediately: ["Fayda ID number, ID images, real name, and selfie"],
           encryption_scope: "Circle posts are server-moderated; companion chat stays on device.",
-          ai_prototype_notice:
-            "Automated safety moderation and AI Companion responses strip phone numbers, emails, handles, and URLs before processing.",
+          ai_prototype_notice: "Hackathon prototype calls backend Gemini after stripping identifiers.",
           authority_disclosure_policy:
             "ምርኩዝ never automatically forwards data to police; you control external reporting.",
           sandbox_mode: true,
@@ -292,7 +291,10 @@ export default function OnboardingPage() {
       {contextHolder}
       <div className="ehit-page-head">
         <div style={{ display: "grid", gap: 6 }}>
-          <span className="ehit-eyebrow">Anonymous community entry</span>
+          <Space wrap size={8}>
+            <span className="ehit-eyebrow">Anonymous community entry</span>
+            <Tag color="purple" style={{ margin: 0 }}>Sandbox Mode (Test IDs Only)</Tag>
+          </Space>
           <h1 className="ehit-display ehit-display--page">
             <SafetyCertificateOutlined style={{ marginRight: 8, fontSize: 24, color: "var(--plum)" }} />
             Private Member Verification
@@ -366,7 +368,7 @@ export default function OnboardingPage() {
                 <Typography.Text type="secondary" style={{ fontSize: 13.5 }}>{disclosure.encryption_scope}</Typography.Text>
               </div>
               <div style={{ padding: "12px 14px", background: "var(--bg-canvas)", border: "1px solid var(--border)", borderRadius: 10 }}>
-                <Typography.Text strong style={{ display: "block", marginBottom: 4, fontSize: 13 }}>AI Safety Notice</Typography.Text>
+                <Typography.Text strong style={{ display: "block", marginBottom: 4, fontSize: 13 }}>AI Prototype Notice</Typography.Text>
                 <Typography.Text type="secondary" style={{ fontSize: 13.5 }}>{disclosure.ai_prototype_notice}</Typography.Text>
               </div>
               <div style={{ padding: "12px 14px", background: "var(--bg-canvas)", border: "1px solid var(--border)", borderRadius: 10 }}>
@@ -459,22 +461,18 @@ export default function OnboardingPage() {
                     setFaceEnrolled(false);
                   }}
                 />
-                <div style={{ width: "100%" }}>
+                <div>
                   <Button
-                    size="large"
-                    block
-                    style={{ minHeight: 52, fontWeight: 600 }}
+                    type="link"
+                    style={{ paddingInline: 0 }}
                     onClick={() => {
                       setPrivacySetupEnabled(false);
                       savePrivacyGuardSettings({ enabled: false });
                       msgApi.info("Skipped Privacy Protection Setup. You can enable it anytime in Safety & Settings.");
                     }}
                   >
-                    Skip Setup for Now
+                    Skip Setup for Now (enable later in Safety & Settings)
                   </Button>
-                  <Typography.Text type="secondary" style={{ display: "block", marginTop: 8 }}>
-                    You can enable it later in Safety &amp; Settings.
-                  </Typography.Text>
                 </div>
               </Space>
             ) : (
@@ -558,7 +556,7 @@ export default function OnboardingPage() {
             items={[
               {
                 key: "fayda",
-                label: "Fayda ID + Live Selfie",
+                label: "Fayda Sandbox + Selfie",
                 children: (
                   <Form layout="vertical" onFinish={submitFayda}>
                     <Form.Item
@@ -590,15 +588,15 @@ export default function OnboardingPage() {
                     <Alert
                       type="success"
                       style={{ marginBottom: 14 }}
-                      title="Partner Organization Vouch"
-                      description="Women without a Fayda ID can register using a single-use vouch code issued by a vetted partner organization."
+                      title="Inclusive Access Route (FR-1.8)"
+                      description="Women without a Fayda ID can register using a single-use vouch code issued by a vetted partner women's organization. Demo test code: EHIT-VOUCH-2026"
                     />
                     <Form.Item
                       label="Partner Vouch Code"
                       name="vouch_code"
                       rules={[{ required: true, min: 4, message: "Enter partner vouch code" }]}
                     >
-                      <Input placeholder="Enter partner vouch code" size="large" />
+                      <Input placeholder="EHIT-VOUCH-2026" size="large" />
                     </Form.Item>
                     <Button type="primary" htmlType="submit" size="large" block loading={submitting}>
                       Redeem Partner Vouch & Join
@@ -681,7 +679,8 @@ export default function OnboardingPage() {
           />
         </Space>
       </Card>
-      )}
-    </div>
+    )
+  }
+    </div >
   );
 }

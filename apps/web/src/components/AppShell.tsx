@@ -295,7 +295,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               inert={showDecoyOverlay || undefined}
               style={{
                 minHeight: "100vh",
-                background: "#F7F5F0",
+                background: "var(--bg-canvas)",
                 paddingBottom: 84,
                 visibility: showDecoyOverlay ? "hidden" : "visible",
                 pointerEvents: showDecoyOverlay ? "none" : "auto",
@@ -382,48 +382,18 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               </main>
 
               {/* Mobile-first Bottom Navigation (UX-3) */}
-              <nav
-                style={{
-                  position: "fixed",
-                  bottom: 0,
-                  left: 0,
-                  right: 0,
-                  background: "#FCFBF8",
-                  borderTop: "1px solid #E5DFD3",
-                  padding: "8px 10px",
-                  zIndex: 50,
-                }}
-              >
-                <div
-                  style={{
-                    maxWidth: 880,
-                    margin: "0 auto",
-                    display: "flex",
-                    justifyContent: "space-around",
-                    alignItems: "center",
-                    gap: 2,
-                  }}
-                >
-                  {member ? (
-                    <>
-                      <Link href="/app"><Button type={pathname === "/app" ? "primary" : "text"} icon={<CompassOutlined />} style={{ paddingInline: 4, fontSize: 12 }}>Home</Button></Link>
-                      {member.role === "member" && (
-                        <>
-                          <Link href="/community"><Button type={pathname === "/community" || pathname.startsWith("/circles") ? "primary" : "text"} icon={<TeamOutlined />} style={{ paddingInline: 4, fontSize: 12 }}>{copy.community}</Button></Link>
-                          <Link href="/evidence"><Button type={pathname === "/evidence" ? "primary" : "text"} icon={<LockOutlined />} style={{ paddingInline: 4, fontSize: 12 }}>Evidence</Button></Link>
-                          <Link href="/companion"><Button type={pathname === "/companion" ? "primary" : "text"} icon={<MessageOutlined />} style={{ paddingInline: 4, fontSize: 12 }}>AI Help</Button></Link>
-                        </>
-                      )}
-                      <Link href="/settings"><Button type={pathname === "/settings" ? "primary" : "text"} icon={<SettingOutlined />} style={{ paddingInline: 4, fontSize: 12 }}>Safety</Button></Link>
-                    </>
-                  ) : (
-                    <>
-                      <Link href="/"><Button type={pathname === "/" ? "primary" : "text"} icon={<CompassOutlined />} style={{ paddingInline: 4, fontSize: 12 }}>Home</Button></Link>
-                      <Link href="/awareness"><Button type={pathname === "/awareness" ? "primary" : "text"} icon={<BookOutlined />} style={{ paddingInline: 4, fontSize: 12 }}>Learn</Button></Link>
-                      <Link href="/resources"><Button type={pathname === "/resources" ? "primary" : "text"} icon={<SafetyOutlined />} style={{ paddingInline: 4, fontSize: 12 }}>Resources</Button></Link>
-                      <Link href="/onboarding"><Button type={pathname === "/onboarding" ? "primary" : "text"} icon={<TeamOutlined />} style={{ paddingInline: 4, fontSize: 12 }}>Join</Button></Link>
-                    </>
-                  )}
+              <nav className="ehit-bottom-nav" aria-label="Mobile navigation">
+                <div className="ehit-bottom-nav-inner">
+                  {navItems.map((item) => (
+                    <Link
+                      key={item.href}
+                      href={item.href}
+                      className={`ehit-bottom-link${item.active ? " ehit-bottom-link--active" : ""}`}
+                    >
+                      {item.icon}
+                      <span>{item.label}</span>
+                    </Link>
+                  ))}
                 </div>
               </nav>
 

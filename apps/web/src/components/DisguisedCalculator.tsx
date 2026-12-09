@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useMemo, useState } from "react";
-import { Button, Card, Input, Space, Typography } from "antd";
+import { Alert, Button, Card, Input, Space, Tag, Typography } from "antd";
 import {
   BookOutlined,
   CompassOutlined,
@@ -100,6 +100,7 @@ const KEYS = [
   "1", "2", "3", "-",
   "C", "0", "=", "+",
 ];
+
 const OPERATORS = new Set(["/", "*", "-", "+"]);
 
 function safeEval(expr: string): string {
@@ -128,7 +129,7 @@ const OVERLAY_STYLE: React.CSSProperties = {
   inset: 0,
   zIndex: 9999,
   minHeight: "100dvh",
-  background: "var(--bg-canvas, #FAF7F2)",
+  background: "#F7F5F0",
   padding: 20,
   display: "flex",
   alignItems: "center",
@@ -140,15 +141,14 @@ const CARD_STYLE: React.CSSProperties = {
   maxWidth: 420,
   width: "100%",
   borderRadius: 20,
-  background: "var(--bg-surface, #FFFDF9)",
-  borderColor: "var(--border, #E6DDD0)",
+  background: "#FCFBF8",
+  borderColor: "#E5DFD3",
 };
 
 /**
  * Full-screen decoy interface.
- * "recipe" uses the exact same top-bar + 880px main content + bottom-nav UI shell and CSS theme
- * tokens as the main application so only the visible content changes; "calculator" and "notes"
- * remain selectable alternatives.
+ * "recipe" uses the exact same top-bar + 880px content + bottom-nav UI shell as the main
+ * application so only the visible content changes; "calculator" and "notes" remain selectable.
  */
 export function DisguisedCalculator({
   secretPin,
@@ -188,69 +188,70 @@ export function DisguisedCalculator({
       <div
         role="region"
         aria-label="Everyday Recipes"
-        className="ehit-shell"
         style={{
           position: "fixed",
           inset: 0,
           zIndex: 9999,
           minHeight: "100dvh",
+          background: "#F7F5F0",
           paddingBottom: 84,
           overflowY: "auto",
         }}
       >
-        {/* Matches AppShell's sticky header bar exactly, swapping only content to Kitchen Notebook */}
-        <header className="ehit-header">
-          <div className="ehit-header-inner">
-            <div className="ehit-brand-group">
-              <span className="ehit-brand">
-                <BookOutlined style={{ color: "var(--plum)", fontSize: 18 }} />
-                <span>Kitchen Notebook</span>
-              </span>
-              <span className="ehit-handle-pill">Home Cooking</span>
-            </div>
+        {/* Same sticky top bar structure as AppShell, with harmless Kitchen/Recipe content */}
+        <header
+          style={{
+            position: "sticky",
+            top: 0,
+            zIndex: 50,
+            background: "#FCFBF8",
+            borderBottom: "1px solid #E5DFD3",
+            padding: "10px 14px",
+          }}
+        >
+          <div
+            style={{
+              maxWidth: 880,
+              margin: "0 auto",
+              display: "flex",
+              alignItems: "center",
+              justifyContent: "space-between",
+              gap: 8,
+              flexWrap: "wrap",
+            }}
+          >
+            <Space size={8}>
+              <Typography.Text style={{ fontWeight: 700, fontSize: 17, color: "#5B3E6B" }}>
+                Kitchen Notebook
+              </Typography.Text>
+              <Tag color="purple" style={{ margin: 0 }}>
+                Home Cooking
+              </Tag>
+            </Space>
 
-            <nav className="ehit-nav-desktop" aria-label="Recipe sections">
-              <button
-                type="button"
-                className={`ehit-nav-link${recipeTab === "home" ? " ehit-nav-link--active" : ""}`}
-                style={{ border: "none", background: recipeTab === "home" ? "var(--plum-soft)" : "transparent", cursor: "pointer" }}
-                onClick={() => setRecipeTab("home")}
-              >
-                Recipes
-              </button>
-              <button
-                type="button"
-                className={`ehit-nav-link${recipeTab === "saved" ? " ehit-nav-link--active" : ""}`}
-                style={{ border: "none", background: recipeTab === "saved" ? "var(--plum-soft)" : "transparent", cursor: "pointer" }}
-                onClick={() => setRecipeTab("saved")}
-              >
-                Saved ({savedIds.length})
-              </button>
-              <button
-                type="button"
-                className={`ehit-nav-link${recipeTab === "pantry" ? " ehit-nav-link--active" : ""}`}
-                style={{ border: "none", background: recipeTab === "pantry" ? "var(--plum-soft)" : "transparent", cursor: "pointer" }}
-                onClick={() => setRecipeTab("pantry")}
-              >
-                Pantry
-              </button>
-            </nav>
-
-            <div className="ehit-header-actions">
+            <Space size={8}>
               <Button
                 type="primary"
+                size="middle"
+                icon={<BookOutlined />}
+                onClick={() => setRecipeTab("home")}
+              >
+                All Recipes
+              </Button>
+              <Button
+                size="middle"
                 icon={<HeartOutlined />}
                 onClick={() => setRecipeTab(recipeTab === "saved" ? "home" : "saved")}
               >
                 Saved ({savedIds.length})
               </Button>
-            </div>
+            </Space>
           </div>
         </header>
 
-        {/* Matches AppShell's main container and page card styles */}
-        <main style={{ maxWidth: 880, margin: "0 auto", padding: "16px 14px", width: "100%" }}>
-          <div className="ehit-stack" style={{ display: "grid", gap: 14 }}>
+        {/* Same 880px centered main container & card styling */}
+        <main style={{ maxWidth: 880, margin: "0 auto", padding: "16px 14px" }}>
+          <Space orientation="vertical" size={16} style={{ width: "100%" }}>
             <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 8 }}>
               <Typography.Title level={3} style={{ margin: 0 }}>
                 <BookOutlined /> Everyday Recipes
@@ -269,136 +270,131 @@ export function DisguisedCalculator({
               </Button>
             </div>
 
-            <div className="ehit-callout ehit-callout--sage">
-              <Typography.Text style={{ fontSize: 13.5 }}>
-                <strong>Home Pantry &amp; Meal Ideas:</strong> Scale ingredients per serving, browse quick weekday meals, or save favorites for your weekly cooking plan.
-              </Typography.Text>
-            </div>
+            <Alert
+              type="info"
+              showIcon
+              title="Home Pantry & Meal Ideas"
+              description="Scale ingredients per serving, browse quick weekday meals, or save favorites for your weekly cooking plan."
+            />
 
-            <div className="ehit-surface" style={{ display: "grid", gap: 12 }}>
-              <Space wrap>
-                {RECIPES.map((recipe) => (
-                  <Button
-                    key={recipe.id}
-                    type={activeRecipe.id === recipe.id ? "primary" : "default"}
-                    onClick={() => {
-                      setSelectedRecipeId(recipe.id);
-                      setServings(recipe.baseServings);
-                      setRecipeTab("home");
-                    }}
-                  >
-                    {recipe.title}
-                  </Button>
-                ))}
-              </Space>
+            <Card style={{ borderRadius: 16 }}>
+              <Space orientation="vertical" size={12} style={{ width: "100%" }}>
+                <Space wrap>
+                  {RECIPES.map((recipe) => (
+                    <Button
+                      key={recipe.id}
+                      type={activeRecipe.id === recipe.id ? "primary" : "default"}
+                      onClick={() => {
+                        setSelectedRecipeId(recipe.id);
+                        setServings(recipe.baseServings);
+                        setRecipeTab("home");
+                      }}
+                    >
+                      {recipe.title}
+                    </Button>
+                  ))}
+                </Space>
 
-              {recipeTab === "pantry" ? (
-                <div
-                  style={{
-                    background: "var(--bg-subtle, #F2ECE2)",
-                    borderRadius: 12,
-                    padding: "14px 16px",
-                  }}
-                >
-                  <Typography.Text strong style={{ display: "block", marginBottom: 6 }}>
-                    Weekly Pantry Checklist
-                  </Typography.Text>
-                  <ul style={{ paddingLeft: 18, margin: 0, lineHeight: 1.7 }}>
-                    <li>Red lentils, chickpeas, and teff flour</li>
-                    <li>Red onions, garlic, ginger, and fresh parsley</li>
-                    <li>Berbere, cinnamon, olive oil, and lemons</li>
-                    <li>Rolled oats, ripe bananas, and spaghetti</li>
-                  </ul>
-                </div>
-              ) : (
-                <>
-                  <div
-                    style={{
-                      background: "var(--bg-subtle, #F2ECE2)",
-                      borderRadius: 12,
-                      padding: "14px 16px",
-                    }}
-                  >
-                    <Space wrap style={{ width: "100%", justifyContent: "space-between" }}>
-                      <div>
-                        <span className="ehit-handle-pill" style={{ marginBottom: 6 }}>
-                          {activeRecipe.category}
-                        </span>
-                        <Typography.Title level={4} style={{ margin: "4px 0 2px" }}>
-                          {activeRecipe.title}
-                        </Typography.Title>
-                        <Typography.Text type="secondary" style={{ fontSize: 13 }}>
-                          Prep &amp; cook time: {activeRecipe.prepMinutes} minutes
-                        </Typography.Text>
-                      </div>
-                      <Space size={6}>
-                        <Typography.Text type="secondary">Servings:</Typography.Text>
-                        <Button size="small" onClick={() => setServings((s) => Math.max(1, s - 1))}>-</Button>
-                        <Typography.Text strong>{servings}</Typography.Text>
-                        <Button size="small" onClick={() => setServings((s) => Math.min(12, s + 1))}>+</Button>
-                      </Space>
-                    </Space>
-                  </div>
-
-                  <Typography.Text>{activeRecipe.summary}</Typography.Text>
-
-                  <Card size="small" style={{ background: "var(--bg-surface, #FFFDF9)", borderColor: "var(--border, #E6DDD0)" }}>
+                {recipeTab === "pantry" ? (
+                  <Card size="small" style={{ background: "#EFEAE0", border: "none", borderRadius: 12 }}>
                     <Typography.Text strong style={{ display: "block", marginBottom: 6 }}>
-                      Ingredients
+                      Weekly Pantry Checklist
                     </Typography.Text>
-                    <ul style={{ paddingLeft: 20, margin: 0, lineHeight: 1.75 }}>
-                      {activeRecipe.ingredients.map((item) => (
-                        <li key={item.name}>
-                          <strong>
-                            {formatScaledAmount(item.amount, activeRecipe.baseServings, servings)} {item.unit}
-                          </strong>{" "}
-                          {item.name}
-                        </li>
-                      ))}
+                    <ul style={{ paddingLeft: 18, margin: 0, lineHeight: 1.7 }}>
+                      <li>Red lentils, chickpeas, and teff flour</li>
+                      <li>Red onions, garlic, ginger, and fresh parsley</li>
+                      <li>Berbere, cinnamon, olive oil, and lemons</li>
+                      <li>Rolled oats, ripe bananas, and spaghetti</li>
                     </ul>
                   </Card>
+                ) : (
+                  <>
+                    <div
+                      style={{
+                        background: "#EFEAE0",
+                        borderRadius: 12,
+                        padding: "14px 16px",
+                      }}
+                    >
+                      <Space wrap style={{ width: "100%", justifyContent: "space-between" }}>
+                        <div>
+                          <Tag style={{ marginBottom: 6 }}>{activeRecipe.category}</Tag>
+                          <Typography.Title level={4} style={{ margin: 0 }}>
+                            {activeRecipe.title}
+                          </Typography.Title>
+                          <Typography.Text type="secondary" style={{ fontSize: 13 }}>
+                            Prep &amp; cook time: {activeRecipe.prepMinutes} minutes
+                          </Typography.Text>
+                        </div>
+                        <Space size={6}>
+                          <Typography.Text type="secondary">Servings:</Typography.Text>
+                          <Button size="small" onClick={() => setServings((s) => Math.max(1, s - 1))}>-</Button>
+                          <Typography.Text strong>{servings}</Typography.Text>
+                          <Button size="small" onClick={() => setServings((s) => Math.min(12, s + 1))}>+</Button>
+                        </Space>
+                      </Space>
+                    </div>
 
-                  <Card size="small" style={{ background: "var(--bg-surface, #FFFDF9)", borderColor: "var(--border, #E6DDD0)" }}>
-                    <Typography.Text strong style={{ display: "block", marginBottom: 6 }}>
-                      Preparation Steps
-                    </Typography.Text>
-                    <ol style={{ paddingLeft: 20, margin: 0, lineHeight: 1.75 }}>
-                      {activeRecipe.steps.map((step, idx) => (
-                        <li key={idx}>{step}</li>
-                      ))}
-                    </ol>
-                  </Card>
-                </>
-              )}
+                    <Typography.Text>{activeRecipe.summary}</Typography.Text>
 
-              <Input
-                aria-label="Search recipes"
-                size="large"
-                prefix={<SearchOutlined />}
-                placeholder="Search recipes or ingredients..."
-                value={searchEntry}
-                onChange={(e) => {
-                  const next = e.target.value;
-                  setSearchEntry(next);
-                  if (next === secretPin) {
-                    setSearchEntry("");
-                    onUnlock();
-                  }
-                }}
-              />
-            </div>
-          </div>
+                    <Card size="small" style={{ background: "#FCFBF8" }}>
+                      <Typography.Text strong style={{ display: "block", marginBottom: 6 }}>
+                        Ingredients
+                      </Typography.Text>
+                      <ul style={{ paddingLeft: 20, margin: 0, lineHeight: 1.75 }}>
+                        {activeRecipe.ingredients.map((item) => (
+                          <li key={item.name}>
+                            <strong>
+                              {formatScaledAmount(item.amount, activeRecipe.baseServings, servings)} {item.unit}
+                            </strong>{" "}
+                            {item.name}
+                          </li>
+                        ))}
+                      </ul>
+                    </Card>
+
+                    <Card size="small" style={{ background: "#FCFBF8" }}>
+                      <Typography.Text strong style={{ display: "block", marginBottom: 6 }}>
+                        Preparation Steps
+                      </Typography.Text>
+                      <ol style={{ paddingLeft: 20, margin: 0, lineHeight: 1.75 }}>
+                        {activeRecipe.steps.map((step, idx) => (
+                          <li key={idx}>{step}</li>
+                        ))}
+                      </ol>
+                    </Card>
+                  </>
+                )}
+
+                <Input
+                  aria-label="Search recipes"
+                  size="large"
+                  prefix={<SearchOutlined />}
+                  placeholder="Search recipes or ingredients..."
+                  value={searchEntry}
+                  onChange={(e) => {
+                    const next = e.target.value;
+                    setSearchEntry(next);
+                    if (next === secretPin) {
+                      setSearchEntry("");
+                      onUnlock();
+                    }
+                  }}
+                />
+              </Space>
+            </Card>
+          </Space>
         </main>
 
-        {/* Matches AppShell's fixed bottom navigation bar */}
+        {/* Same fixed bottom navigation bar as AppShell */}
         <nav
           style={{
             position: "fixed",
             bottom: 0,
             left: 0,
             right: 0,
-            background: "var(--bottom-nav-bg, #FCFBF8)",
-            borderTop: "1px solid var(--border, #E5DFD3)",
+            background: "#FCFBF8",
+            borderTop: "1px solid #E5DFD3",
             padding: "8px 10px",
             zIndex: 50,
           }}
@@ -478,9 +474,8 @@ export function DisguisedCalculator({
                 width: "100%",
                 padding: "8px 10px",
                 borderRadius: 10,
-                border: "1px solid var(--border, #E5DFD3)",
-                background: "var(--bg-surface, #FFFFFF)",
-                color: "var(--ink, #232126)",
+                border: "1px solid #E5DFD3",
+                background: "#FFFFFF",
                 fontSize: 14,
               }}
             />
@@ -492,11 +487,11 @@ export function DisguisedCalculator({
                 width: "100%",
                 padding: 12,
                 borderRadius: 12,
-                border: "1px solid var(--border, #E5DFD3)",
-                background: "var(--bg-subtle, #EFEAE0)",
+                border: "1px solid #E5DFD3",
+                background: "#EFEAE0",
                 fontSize: 14.5,
                 lineHeight: 1.5,
-                color: "var(--ink, #232126)",
+                color: "#232126",
               }}
             />
           </Space>
@@ -532,19 +527,7 @@ export function DisguisedCalculator({
             </Typography.Text>
           </div>
 
-          <div
-            data-testid="calculator-display"
-            style={{
-              background: "var(--bg-subtle, #EFEAE0)",
-              borderRadius: 12,
-              padding: "16px 14px",
-              textAlign: "right",
-              fontSize: 28,
-              fontWeight: 600,
-              color: "var(--ink, #232126)",
-              overflowX: "auto",
-            }}
-          >
+          <div data-testid="calculator-display" className="decoy-calc-display">
             {display}
           </div>
 

@@ -275,7 +275,11 @@ export default function CommunityPage() {
           </Card>
         )}
       </div>
-
+      {selectedCircleId && (
+        <Link href={`/circles/${selectedCircleId}?new=1`}>
+          <Button type="primary" icon={<PlusOutlined />} className="circle-new-post-fab">New post</Button>
+        </Link>
+      )}
     </div>
   );
 }

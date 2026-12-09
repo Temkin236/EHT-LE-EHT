@@ -71,10 +71,8 @@ export default function StaffLoginPage() {
             <Alert
               type="error"
               showIcon
-              closable
-              onClose={() => setLoginError(null)}
-              title="Could not sign in"
-              description={loginError}
+              title={loginError}
+              description="Check that the handle and secret match without missing characters or extra text."
             />
           )}
 

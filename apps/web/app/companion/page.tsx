@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useEffect, useRef, useState } from "react";
-import { Alert, Button, Input, Select, Space, Typography, message } from "antd";
+import { Alert, Button, Input, Select, Space, Tag, Typography, message } from "antd";
 import { DeleteOutlined, MessageOutlined, PhoneOutlined, SendOutlined } from "@ant-design/icons";
 import Link from "next/link";
 import { apiFetch, getErrorMessage } from "@/src/lib/api";
@@ -154,8 +154,6 @@ export default function CompanionPage() {
     msgApi.success("Device chat cleared.");
   };
 
-  const latestNotice = [...messages].reverse().find((m) => m.limitationsNotice)?.limitationsNotice;
-
   return (
     <div className="ehit-stack">
       {contextHolder}
@@ -164,10 +162,10 @@ export default function CompanionPage() {
           <span className="ehit-eyebrow">Stored on your device only</span>
           <h1 className="ehit-display ehit-display--page">
             <MessageOutlined style={{ marginRight: 8, fontSize: 24, color: "var(--sage)" }} />
-            Chat with Ehit
+            Private AI Companion
           </h1>
           <Typography.Text type="secondary">
-            You can talk freely here without judgment. Please avoid entering your real name or phone number.
+            History stays on this device; avoid entering your real name or phone number.
           </Typography.Text>
         </div>
         <Space wrap>
@@ -181,10 +179,10 @@ export default function CompanionPage() {
               label: item.nativeLabel,
             }))}
           />
-          <Link href="/crisis"><Button>Helplines</Button></Link>
+          <Link href="/resources"><Button>Support resources</Button></Link>
           {messages.length > 0 && (
             <Button icon={<DeleteOutlined />} onClick={clearHistory}>
-              Clear Chat
+              Clear Device History
             </Button>
           )}
         </Space>
@@ -192,19 +190,9 @@ export default function CompanionPage() {
 
       {messages.length === 0 && (
         <div className="ehit-surface" style={{ display: "grid", gap: 12 }}>
-          <div
-            style={{
-              alignSelf: "flex-start",
-              background: "var(--bg-canvas)",
-              border: "1px solid var(--border)",
-              borderRadius: "16px 16px 16px 4px",
-              padding: "12px 14px",
-            }}
-          >
-            <Typography.Text style={{ fontSize: 15 }}>
-              {WELCOME_BY_LANG[lang] || WELCOME_BY_LANG.en}
-            </Typography.Text>
-          </div>
+          <Typography.Text strong style={{ fontSize: 14.5 }}>
+            {WELCOME_BY_LANG[lang] || WELCOME_BY_LANG.en}
+          </Typography.Text>
           <div className="companion-starter-grid">
             {STARTER_PROMPTS.map((prompt) => (
               <button
@@ -220,65 +208,49 @@ export default function CompanionPage() {
         </div>
       )}
 
-      <div style={{ display: "flex", flexDirection: "column", gap: 10, padding: "4px 0" }}>
-        {messages.map((m) => {
-          const isUser = m.role === "user";
-          const hasExtras = Boolean(m.safeSteps?.length || m.citedGuidance?.length);
-          return (
+      {messages.length > 0 && (
+        <div className="companion-stream">
+          {messages.map((m) => (
             <div
               key={m.id}
-              style={{
-                alignSelf: isUser ? "flex-end" : "flex-start",
-                maxWidth: "86%",
-                background: isUser ? "var(--plum)" : "var(--bg-surface)",
-                color: isUser ? "#FFFFFF" : "var(--ink)",
-                border: isUser ? "none" : "1px solid var(--border)",
-                borderRadius: isUser ? "16px 16px 4px 16px" : "16px 16px 16px 4px",
-                padding: "11px 14px",
-              }}
+              className={`companion-msg ${m.role === "user" ? "companion-msg--user" : "companion-msg--assistant"}`}
             >
-              <Typography.Paragraph
-                style={{
-                  margin: 0,
-                  whiteSpace: "pre-line",
-                  color: isUser ? "#FFFFFF" : "var(--ink)",
-                  fontSize: 15,
-                  lineHeight: 1.5,
-                }}
-              >
+              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8 }}>
+                <Tag color={m.role === "user" ? "purple" : "green"} style={{ margin: 0 }}>
+                  {m.role === "user" ? member.handle : "AI Companion"}
+                </Tag>
+                <Typography.Text type="secondary" style={{ fontSize: 11.5 }}>
+                  {new Date(m.createdAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}
+                </Typography.Text>
+              </div>
+              <Typography.Paragraph style={{ margin: 0, whiteSpace: "pre-line", fontSize: 15, lineHeight: 1.6 }}>
                 {m.text}
               </Typography.Paragraph>
-
-              {!isUser && m.referrals && m.referrals.length > 0 && (
-                <Space wrap size={6} style={{ marginTop: 10 }}>
-                  {m.referrals.slice(0, 2).map((r) => (
-                    <Button key={r.id} size="small" shape="round" icon={<PhoneOutlined />} href={`tel:${r.phone}`}>
-                      {r.name.split(" (")[0]} · {r.phone}
+              {m.safeSteps && m.safeSteps.length > 0 && (
+                <div style={{ display: "grid", gap: 6, padding: "10px 12px", background: "var(--bg-canvas)", borderRadius: 10, border: "1px solid var(--border)" }}>
+                  {m.safeSteps.map((step, idx) => <Typography.Text key={idx} style={{ fontSize: 14 }}>{step}</Typography.Text>)}
+                </div>
+              )}
+              {m.citedGuidance && m.citedGuidance.length > 0 && (
+                <Space wrap size={6}>
+                  {m.citedGuidance.map((guidance) => <Tag key={guidance.id} style={{ margin: 0 }}>Source: {guidance.title} (v{guidance.version})</Tag>)}
+                </Space>
+              )}
+              {m.referrals && m.referrals.length > 0 && (
+                <Space wrap size={8}>
+                  {m.referrals.slice(0, 3).map((referral) => (
+                    <Button key={referral.id} size="small" icon={<PhoneOutlined />} href={`tel:${referral.phone}`}>
+                      {referral.name} ({referral.phone})
                     </Button>
                   ))}
                 </Space>
               )}
-
-              {!isUser && hasExtras && (
-                <details style={{ marginTop: 8, fontSize: 12, color: "var(--ink-muted)" }}>
-                  <summary style={{ cursor: "pointer" }}>More steps & sources</summary>
-                  {m.safeSteps && m.safeSteps.length > 0 && (
-                    <ul style={{ margin: "6px 0 4px", paddingLeft: 18 }}>
-                      {m.safeSteps.map((step, idx) => (
-                        <li key={idx}>{step}</li>
-                      ))}
-                    </ul>
-                  )}
-                  {m.citedGuidance && m.citedGuidance.length > 0 && (
-                    <div>Sources: {m.citedGuidance.map((g) => g.title).join(" · ")}</div>
-                  )}
-                </details>
-              )}
+              {m.limitationsNotice && <Typography.Text type="secondary" style={{ fontSize: 12 }}>{m.limitationsNotice}</Typography.Text>}
             </div>
-          );
-        })}
-        <div ref={endRef} />
-      </div>
+          ))}
+          <div ref={endRef} />
+        </div>
+      )}
 
       {sendError && (
         <Alert
@@ -311,11 +283,6 @@ export default function CompanionPage() {
         </Space.Compact>
       </div>
 
-      {latestNotice && (
-        <Typography.Text type="secondary" style={{ fontSize: 12, textAlign: "center", display: "block" }}>
-          {latestNotice}
-        </Typography.Text>
-      )}
     </div>
   );
 }
